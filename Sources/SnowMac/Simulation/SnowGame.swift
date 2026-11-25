@@ -94,7 +94,10 @@ struct SnowGame {
     mutating func gather(_ amount: CGFloat) {
         guard let index = bodies.firstIndex(where: { $0.id == dragID }),
               let diameter = bodies[index].rolledDiameter else { return }
-        bodies[index].rolledDiameter = min(52, sqrt(diameter * diameter + amount * 14))
+        let bottom = bodies[index].center.y - bodies[index].size.height / 2
+        let next = min(52, sqrt(diameter * diameter + amount * 14))
+        bodies[index].rolledDiameter = next
+        bodies[index].center.y = bottom + next / 2
     }
 
     mutating func drag(to point: CGPoint, elapsed: TimeInterval, size: CGSize) {
@@ -198,9 +201,14 @@ struct SnowGame {
         var broken: Set<Int> = []
         var debris: [CGPoint] = []
         for index in bottomFirst where bodies[index].id != dragID {
-            if let impact = move(index, dt: dt, size: size, surface: surface) {
+            switch move(index, dt: dt, size: size, surface: surface) {
+            case .impact(let point):
                 broken.insert(index)
-                debris.append(impact)
+                debris.append(point)
+            case .escaped:
+                broken.insert(index)
+            case .none:
+                break
             }
         }
 
@@ -222,16 +230,28 @@ struct SnowGame {
         return debris
     }
 
+    private enum MoveOutcome {
+        case none
+        case impact(CGPoint)
+        case escaped
+    }
+
     private mutating func move(_ index: Int, dt: CGFloat, size: CGSize,
-                               surface: (CGFloat, CGFloat) -> CGFloat) -> CGPoint? {
+                               surface: (CGFloat, CGFloat) -> CGFloat) -> MoveOutcome {
         let body = bodies[index]
         let radius = body.size.height / 2
         let oldBottom = body.center.y - radius
         var velocity = body.velocity
         velocity.dy = max(-900, velocity.dy - 680 * dt)
-        let nextX = clampX(body.center.x + velocity.dx * dt, width: size.width, radius: body.size.width / 2)
+        let requestedX = body.center.x + velocity.dx * dt
+        let nextX = clampX(requestedX, width: size.width, radius: body.size.width / 2)
+        if nextX != requestedX {
+            if body.kind == .ball && abs(velocity.dx) > 160 {
+                return .escaped
+            }
+            velocity.dx = 0
+        }
         let nextY = body.center.y + velocity.dy * dt
-        if nextX != body.center.x + velocity.dx * dt { velocity.dx *= -0.28 }
         if nextY > size.height { velocity.dy = min(0, velocity.dy) }
 
         let terrain = surface(nextX, oldBottom)
@@ -239,7 +259,7 @@ struct SnowGame {
         let grounded = velocity.dy <= 0 && nextY - radius <= contact
         if grounded && contact == terrain && body.kind == .ball
             && (velocity.dy < -310 || abs(velocity.dx) > 530) {
-            return CGPoint(x: nextX, y: contact + 3)
+            return .impact(CGPoint(x: nextX, y: contact + 3))
         }
         if grounded {
             velocity.dy = 0
@@ -247,7 +267,7 @@ struct SnowGame {
         }
         bodies[index].center = CGPoint(x: nextX, y: grounded ? contact + radius : min(size.height, nextY))
         bodies[index].velocity = velocity
-        return nil
+        return .none
     }
 
     private func highestSupport(for body: SnowBody, x: CGFloat, oldBottom: CGFloat, terrain: CGFloat) -> CGFloat {
@@ -255,7 +275,8 @@ struct SnowGame {
         for support in bodies where support.id != body.id && support.id != dragID {
             let top = support.center.y + support.size.height / 2
             let horizontalReach = body.kind == .ball && support.kind == .ball
-                ? 10 : (body.size.width + support.size.width) / 2 - 3
+                ? max(10, min(body.size.width, support.size.width) * 0.6)
+                : (body.size.width + support.size.width) / 2 - 3
             if top <= oldBottom + 2 && abs(support.center.x - x) < horizontalReach {
                 height = max(height, top)
             }
@@ -334,8 +355,8 @@ struct SnowGame {
 
     private func ballAbove(_ lower: SnowBody, among balls: [SnowBody]) -> SnowBody? {
         balls.first {
-            abs($0.center.x - lower.center.x) < 9 &&
-                abs($0.center.y - lower.center.y - (lower.size.height + $0.size.height) / 2) < 3
+            abs($0.center.x - lower.center.x) < 14 &&
+                abs($0.center.y - lower.center.y - (lower.size.height + $0.size.height) / 2) < 6
         }
     }
 

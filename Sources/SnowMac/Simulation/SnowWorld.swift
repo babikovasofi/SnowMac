@@ -12,6 +12,8 @@ struct SnowWorld {
     private var game: SnowGame
     private var gameEnabled = false
     private var rollPoint: CGPoint?
+    private var rollSupportID: String?
+    private var rollOnFloor = false
     private var supports: [SnowSurface] = []
     private var flakes: [SnowFlake] = []
     private var time: CGFloat = 0
@@ -76,12 +78,16 @@ struct SnowWorld {
 
     mutating func endDrag() {
         rollPoint = nil
+        rollSupportID = nil
+        rollOnFloor = false
         game.endDrag()
     }
 
     mutating func cancelInteraction() {
         gameEnabled = false
         rollPoint = nil
+        rollSupportID = nil
+        rollOnFloor = false
         game.cancelInteraction()
     }
 
@@ -92,6 +98,8 @@ struct SnowWorld {
     mutating func beginRoll(at point: CGPoint) -> Bool {
         guard canRollSnow(at: point), game.heldBody == nil,
               let surface = rollSurface(at: point) else { return false }
+        rollSupportID = surface.index.map { supports[$0].support.id }
+        rollOnFloor = surface.index == nil
         game.beginRoll(at: CGPoint(x: point.x, y: surface.top), width: size.width)
         rollPoint = point
         game.gather(gather(from: surface.index, at: point.x))
@@ -118,7 +126,8 @@ struct SnowWorld {
         game.gather(gathered)
         rollPoint = point
         let radius = (game.heldBody?.size.height ?? 12) / 2
-        let top = rollTopForFootprint(at: point, radius: radius, requiresSnow: false)
+        let top = stickyTop(at: point, radius: radius)
+            ?? rollTopForFootprint(at: point, radius: radius, requiresSnow: false)
         let center = CGPoint(x: point.x, y: top.map { $0 + radius } ?? point.y)
         game.drag(to: center, elapsed: elapsed, size: size)
         if gathered >= 1, let top {
@@ -153,6 +162,24 @@ struct SnowWorld {
             }
         }
         return best
+    }
+
+    private func stickyTop(at point: CGPoint, radius: CGFloat) -> CGFloat? {
+        if rollOnFloor {
+            guard let column = floor.column(at: point.x) else { return nil }
+            return floor.support.y + floor.heights[column]
+        }
+        guard let rollSupportID,
+              let index = supports.firstIndex(where: { $0.support.id == rollSupportID }) else {
+            return nil
+        }
+        let samples = [point.x - radius + 3, point.x, point.x + radius - 3]
+        for sample in samples where sample.isFinite {
+            if let column = supports[index].column(at: sample) {
+                return supports[index].support.y + supports[index].heights[column]
+            }
+        }
+        return nil
     }
 
     private func rollTop(for surface: SnowSurface, at point: CGPoint, requiresSnow: Bool) -> CGFloat? {

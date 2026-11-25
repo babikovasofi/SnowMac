@@ -19,8 +19,20 @@ final class DockGeometryProvider {
         lastRead = -TimeInterval.infinity
     }
 
+    nonisolated static func dockIsRevealed(autohide: Bool, reservedBottom: CGFloat) -> Bool {
+        !autohide || reservedBottom >= 8
+    }
+
     func bottomBounds(for display: DisplayGeometry, primaryFrame: CGRect) -> CGRect? {
         if let orientation = preferences?.string(forKey: "orientation"), orientation != "bottom" {
+            return nil
+        }
+        let liveVisibleFrame = NSScreen.screens.first { $0.frame == display.frame }?.visibleFrame
+        let currentDisplay = DisplayGeometry(frame: display.frame, visibleFrame: liveVisibleFrame ?? display.visibleFrame)
+        guard Self.dockIsRevealed(
+            autohide: preferences?.bool(forKey: "autohide") == true,
+            reservedBottom: currentDisplay.visibleFrame.minY - currentDisplay.frame.minY
+        ) else {
             return nil
         }
         let now = ProcessInfo.processInfo.systemUptime
@@ -29,8 +41,6 @@ final class DockGeometryProvider {
             lastRead = now
         }
         guard let snapshot else { return nil }
-        let liveVisibleFrame = NSScreen.screens.first { $0.frame == display.frame }?.visibleFrame
-        let currentDisplay = DisplayGeometry(frame: display.frame, visibleFrame: liveVisibleFrame ?? display.visibleFrame)
         for bounds in snapshot.windowBounds {
             let appKitBounds = DisplayGeometry.appKitRect(for: bounds, primaryFrame: primaryFrame)
             if let dock = currentDisplay.localBottomDockBounds(observed: appKitBounds, horizontalPadding: 0) {

@@ -428,6 +428,34 @@ final class SnowWorldTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(held.center.y - held.size.height / 2, top - 1)
     }
 
+    func testHeldBallStaysOnTheDockWhenTheCursorMovesDown() throws {
+        var world = SnowWorld(size: size)
+        let top: CGFloat = 60
+        world.update(size: size, supports: [
+            SnowSupport(id: "dock", minX: 100, maxX: 220, y: top, velocityX: 0)
+        ])
+        for _ in 0..<(60 * 20) {
+            world.advance(elapsed: step, intensity: 1, locked: false)
+        }
+        let dock = try XCTUnwrap(world.frame.drifts.first { $0.id == "dock" })
+        let column = dock.heights.indices.max { dock.heights[$0] < dock.heights[$1] } ?? 0
+        let x = dock.firstColumnX + (CGFloat(column) + 0.5) * dock.columnWidth
+        let surface = top + dock.heights[column]
+        XCTAssertTrue(world.beginRoll(at: CGPoint(x: x, y: surface)))
+        let bottomBefore = try XCTUnwrap(world.gameFrame.bodies.first).center.y
+            - (world.gameFrame.bodies.first?.size.height ?? 0) / 2
+
+        world.roll(to: CGPoint(x: x, y: surface - 40), elapsed: 0.1)
+        let held = try XCTUnwrap(world.gameFrame.bodies.first)
+        let heldBottom = held.center.y - held.size.height / 2
+        XCTAssertGreaterThanOrEqual(heldBottom, top - 1)
+        XCTAssertLessThanOrEqual(heldBottom, bottomBefore + 1)
+
+        world.roll(to: CGPoint(x: dock.right + 24, y: surface - 40), elapsed: 0.1)
+        let dropped = try XCTUnwrap(world.gameFrame.bodies.first)
+        XCTAssertLessThan(dropped.center.y - dropped.size.height / 2, bottomBefore - 10)
+    }
+
     private func mass(on id: String, in frame: SnowFrame) -> CGFloat {
         frame.drifts.first(where: { $0.id == id })?.heights.reduce(0, +) ?? 0
     }

@@ -26,6 +26,10 @@ final class SnowSceneTests: XCTestCase {
         XCTAssertGreaterThan(frame.height, 0)
     }
 
+    func testWindowSnowLayerStaysBelowNormalWindows() {
+        XCTAssertLessThan(DisplaySnow.windowSnowLevel.rawValue, NSWindow.Level.normal.rawValue)
+    }
+
     @MainActor
     func testPanelIsKeyableShadowedAndNotMain() {
         let panel = SnowMacPanel(contentRect: CGRect(x: 0, y: 0, width: 306, height: 505))
@@ -156,19 +160,26 @@ final class SnowSceneTests: XCTestCase {
     func testRenderedSnapshotsForReview() throws {
         let size = CGSize(width: 900, height: 260)
         let dock = CGRect(x: 300, y: 0, width: 300, height: 74)
-        let frame = dockSnapshotFrame(size: size, dock: dock)
+        let base = dockSnapshotFrame(size: size, dock: dock)
+        let ground = base.drifts.filter { $0.id == nil }
+        let settled = SnowFrame(size: size, flakes: [], drifts: ground)
+        let cap = SnowFrame(size: size, flakes: [], drifts: base.drifts.filter { $0.id == "dock" })
         let body = RoundedRectangle(cornerRadius: 16)
             .fill(Color.gray.opacity(0.35))
             .frame(width: dock.width, height: dock.height)
             .offset(x: dock.minX, y: size.height - dock.height)
         let dockView = ZStack(alignment: .topLeading) {
+            SnowView(frame: settled, dockBounds: dock)
+            SnowView(frame: cap)
             body
-            SnowView(frame: frame, dockBounds: dock)
         }
         XCTAssertTrue(writeSnapshot(dockView, size: size, name: "dock-after.png"))
         let plowView = ZStack(alignment: .topLeading) {
+            SnowView(frame: settled, dockBounds: dock)
+            SnowView(frame: cap)
             body
-            SnowView(frame: frame, dockBounds: dock, plow: CGPoint(x: 420, y: 96), plowLoad: 0.7)
+            SnowView(frame: SnowFrame(size: size, flakes: [], drifts: []),
+                     plow: CGPoint(x: 420, y: 96), plowLoad: 0.7)
         }
         XCTAssertTrue(writeSnapshot(plowView, size: size, name: "plow-after.png"))
 

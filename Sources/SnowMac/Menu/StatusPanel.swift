@@ -9,9 +9,12 @@ struct StatusPanel: View {
     @State private var guideStep = 0
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-                .padding(14)
+        ZStack {
+            Color(nsColor: .windowBackgroundColor)
+            PanelSnow(intensity: coordinator.intensity)
+            VStack(spacing: 0) {
+                header
+                    .padding(14)
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -31,15 +34,20 @@ struct StatusPanel: View {
             Divider()
             footer
                 .padding(14)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var header: some View {
         HStack {
-            Label("SnowMac", systemImage: "snowflake")
-                .font(.headline)
+            HStack(spacing: 6) {
+                Image(systemName: "snowflake")
+                    .font(.headline)
+                    .accessibilityHidden(true)
+                Text("SnowMac")
+                    .font(.headline)
+            }
             Spacer()
             Button {
                 coordinator.setLocked(!coordinator.isLocked)
@@ -233,5 +241,35 @@ struct StatusPanel: View {
     private func finishGuide() {
         preferences.settings.hasSeenGuide = true
         guideStep = 0
+    }
+}
+
+struct PanelSnow: View {
+    let intensity: Double
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            Canvas { context, size in
+                let value = min(1, max(0, intensity))
+                let count = Int(10 + 34 * value)
+                let width = Double(size.width)
+                let height = Double(size.height)
+                let travel = height + 16
+                let time = timeline.date.timeIntervalSinceReferenceDate
+                for index in 0..<count {
+                    let seed = Double(index)
+                    let x = (seed * 0.618_033_988_75).truncatingRemainder(dividingBy: 1) * width
+                    let phase = (seed * 0.734).truncatingRemainder(dividingBy: 1)
+                    let speed = 14 + 18 * ((seed * 0.37).truncatingRemainder(dividingBy: 1))
+                    let y = (time * speed + phase * travel * 2).truncatingRemainder(dividingBy: travel) - 8
+                    let radius = 0.7 + 1.5 * ((seed * 0.29).truncatingRemainder(dividingBy: 1))
+                    let rect = CGRect(x: CGFloat(x - radius), y: CGFloat(y - radius),
+                                      width: CGFloat(radius * 2), height: CGFloat(radius * 2))
+                    context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.18 + 0.22 * value)))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

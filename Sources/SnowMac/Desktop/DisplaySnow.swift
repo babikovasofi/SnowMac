@@ -5,6 +5,7 @@ import SwiftUI
 final class DisplaySnow {
     var geometry: DisplayGeometry
     var world: SnowWorld
+    var dockCovered = false
     private let falling: PassiveSnowPanel
     private let settled: PassiveSnowPanel
     private let dockSnow: PassiveSnowPanel
@@ -30,6 +31,10 @@ final class DisplaySnow {
     private var lastDockFrame: SnowFrame?
     private(set) var isVisible = false
 
+    nonisolated static let windowSnowLevel = NSWindow.Level(
+        rawValue: NSWindow.Level.normal.rawValue - 1
+    )
+
     init(screen: NSScreen) {
         geometry = DisplayGeometry(frame: screen.frame, visibleFrame: screen.visibleFrame)
         let world = SnowWorld(size: screen.frame.size)
@@ -41,12 +46,10 @@ final class DisplaySnow {
         falling = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: desktopLevel))
         settled = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 2))
         let dockLevel = Int(CGWindowLevelForKey(.dockWindow))
-        // The moving plow can cross the Dock, while its snow stays below the icons.
-        dockSnow = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: dockLevel - 3))
-        plowSnow = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: dockLevel + 1))
-        windowSnow = PassiveSnowPanel(
-            frame: screen.frame, level: NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue + 1)
-        )
+        // Cap stays behind the Dock icons, the plow crosses in front.
+        dockSnow = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: dockLevel - 1))
+        plowSnow = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: dockLevel + 2))
+        windowSnow = PassiveSnowPanel(frame: screen.frame, level: Self.windowSnowLevel)
         let empty = SnowFrame(size: screen.frame.size, flakes: [], drifts: [])
         dockView = NSHostingView(rootView: SnowView(frame: empty))
         windowView = NSHostingView(rootView: SnowView(frame: empty, layer: .settled))
@@ -104,12 +107,12 @@ final class DisplaySnow {
             settledView.rootView = SnowView(frame: settledFrame, layer: .settled, dockBounds: dockBounds)
         }
 
-        let dockFrame = SnowFrame(size: frame.size, flakes: [], drifts: frame.drifts.filter { $0.id == "dock" })
-        if lastDockFrame != dockFrame {
-            lastDockFrame = dockFrame
-            dockView.rootView = SnowView(frame: dockFrame)
+        let cap = SnowFrame(size: frame.size, flakes: [], drifts: frame.drifts.filter { $0.id == "dock" })
+        if lastDockFrame != cap {
+            lastDockFrame = cap
+            dockView.rootView = SnowView(frame: cap)
         }
-        setLayer(dockSnow, visible: dockBounds != nil && !dockFrame.drifts.isEmpty)
+        setLayer(dockSnow, visible: dockBounds != nil && !dockCovered && !cap.drifts.isEmpty)
 
         let windowFrame = SnowFrame(size: frame.size, flakes: dislodgedFlakes,
                                     drifts: frame.drifts.filter { $0.id != nil && $0.id != "dock" })

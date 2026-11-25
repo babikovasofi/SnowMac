@@ -1,22 +1,22 @@
 # Mutation report
 
-Base: `206107a` · tests: `xcodebuild test -project SnowMac.xcodeproj -scheme SnowMac -destination 'platform=macOS' -derivedDataPath .build/xcode` · mutants: 12 of 116 candidates
+Base: `206107a` · tests: `xcodebuild test -project SnowMac.xcodeproj -scheme SnowMac -destination 'platform=macOS' -derivedDataPath .build/xcode` · mutants: 12 of 163 candidates
 Score: **8/12 = 67%** (min 60%)
 
 ## Survived — tests stay green with this bug
 
-- `Sources/SnowMac/Simulation/SnowGame.swift:146` <= → <: `let directlyOnDock = body.center.x >= old.minX && body.center.x <= old.maxX` → `let directlyOnDock = body.center.x >= old.minX && body.center.x < old.maxX`
-- `Sources/SnowMac/App/SnowMacApp.swift:235` false → true: `isMovable = false` → `isMovable = true`
-- `Sources/SnowMac/App/SnowMacApp.swift:227` false → true: `backing: .buffered, defer: false)` → `backing: .buffered, defer: true)`
-- `Sources/SnowMac/Desktop/DockGeometry.swift:27` >= → >: `if now - lastRead >= 0.35 {` → `if now - lastRead > 0.35 {`
+- `Sources/SnowMac/Simulation/SnowGame.swift:154` / → *: `< (support.size.width + body.size.width) / 2` → `< (support.size.width + body.size.width) * 2`
+- `Sources/SnowMac/Simulation/SnowWorld.swift:152` - → +: `let samples = [point.x - radius + 3, point.x, point.x + radius - 3]` → `let samples = [point.x + radius + 3, point.x, point.x + radius - 3]`
+- `Sources/SnowMac/Simulation/SnowWorld.swift:152` - → +: `let samples = [point.x - radius + 3, point.x, point.x + radius - 3]` → `let samples = [point.x - radius + 3, point.x, point.x + radius + 3]`
+- `Sources/SnowMac/Simulation/SnowWorld.swift:361` + → -: `let top = supports[index].support.y + supports[index].heights[column]` → `let top = supports[index].support.y - supports[index].heights[column]`
 
 ## Killed
 
-- `Sources/SnowMac/Simulation/SnowGame.swift:117` == → !=
 - `Sources/SnowMac/Desktop/SnowGameWindows.swift:118` + → -
-- `Sources/SnowMac/Simulation/SnowGame.swift:145` - → +
-- `Sources/SnowMac/Simulation/SnowGame.swift:152` + → -
+- `Sources/SnowMac/Simulation/SnowGame.swift:155` / → *
+- `Sources/SnowMac/Simulation/SnowGame.swift:155` <= → <
+- `Sources/SnowMac/Simulation/SnowGame.swift:139` - → +
+- `Sources/SnowMac/Simulation/SnowGame.swift:98` + → -
 - `Sources/SnowMac/Simulation/SnowSurface.swift:61` + → -
-- `Sources/SnowMac/Simulation/SnowSurface.swift:59` * → /
-- `Sources/SnowMac/Simulation/SnowSurface.swift:63` + → -
-- `Sources/SnowMac/Simulation/SnowGame.swift:147` - → +
+- `Sources/SnowMac/Simulation/SnowGame.swift:139` != → ==
+- `Sources/SnowMac/Simulation/SnowGame.swift:139` != → ==

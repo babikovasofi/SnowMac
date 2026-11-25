@@ -115,7 +115,7 @@ final class SnowGameWindows {
         if let dock = dockBounds,
            body.center.x >= dock.minX, body.center.x <= dock.maxX,
            body.center.y >= dock.maxY - 16 {
-            return NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 2)
+            return NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 3)
         }
         let bottom = body.center.y - body.size.height / 2
         let restingAboveWindow = drifts.contains { drift in
@@ -294,10 +294,6 @@ enum SnowInputRegions {
         if drift.id == "dock" {
             distance = min(x - drift.left, drift.right - x)
             taper = 18
-        } else if drift.id == nil, let dockBounds {
-            let clearance = dockBounds.insetBy(dx: -10, dy: 0)
-            distance = max(clearance.minX - x, x - clearance.maxX)
-            taper = 36
         } else {
             return 1
         }

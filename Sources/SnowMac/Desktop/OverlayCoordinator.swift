@@ -146,23 +146,11 @@ final class OverlayCoordinator: NSObject, ObservableObject {
     }
 
     @objc private func frontmostApplicationChanged() {
-        let app = NSWorkspace.shared.frontmostApplication
-        let identifier = app?.bundleIdentifier
-        let snowMacIdentifier = Bundle.main.bundleIdentifier
-        let hasVisibleWindow: Bool?
-        if identifier != "com.apple.finder", identifier != snowMacIdentifier,
-           let owner = app?.processIdentifier, let primary = displays.first {
-            hasVisibleWindow = provider.windows(primaryFrame: primary.geometry.frame).map { windows in
-                Self.hasVisibleWindow(owner: owner, windows: windows, frames: displays.map(\.geometry.visibleFrame))
-            }
-        } else {
-            hasVisibleWindow = nil
-        }
+        let identifier = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let next = Self.showsDesktopSnow(
             bundleIdentifier: identifier,
-            snowMacIdentifier: snowMacIdentifier,
-            previouslyVisible: isDesktopActive,
-            hasVisibleForegroundWindow: hasVisibleWindow
+            snowMacIdentifier: Bundle.main.bundleIdentifier,
+            previouslyVisible: isDesktopActive
         )
         guard next != isDesktopActive else { return }
         isDesktopActive = next
@@ -182,7 +170,15 @@ final class OverlayCoordinator: NSObject, ObservableObject {
     ) -> Bool {
         guard let bundleIdentifier else { return false }
         if bundleIdentifier == snowMacIdentifier { return previouslyVisible }
-        return bundleIdentifier == "com.apple.finder" || hasVisibleForegroundWindow == false
+        return true
+    }
+
+    nonisolated static func windowCoversDock(_ windows: [DesktopWindow], dock: CGRect) -> Bool {
+        windows.contains { window in
+            guard window.isSupport else { return false }
+            let overlap = window.frame.intersection(dock)
+            return !overlap.isNull && overlap.width > 0 && overlap.height > 2
+        }
     }
 
     nonisolated static func hasVisibleWindow(owner: Int32, windows: [DesktopWindow], frames: [CGRect]) -> Bool {
@@ -319,8 +315,14 @@ final class OverlayCoordinator: NSObject, ObservableObject {
             }
             display.dockBounds = dockGeometry.bottomBounds(for: display.geometry, primaryFrame: primary)
             if let dock = display.dockBounds {
+                let screenDock = CGRect(x: display.geometry.frame.minX + dock.minX,
+                                        y: display.geometry.frame.minY + dock.minY,
+                                        width: dock.width, height: dock.height)
+                display.dockCovered = Self.windowCoversDock(windows, dock: screenDock)
                 supports.append(SnowSupport(id: "dock", minX: dock.minX, maxX: dock.maxX,
                                             y: dock.maxY, velocityX: 0))
+            } else {
+                display.dockCovered = false
             }
             display.world.update(size: frame.size, supports: supports)
         }

@@ -48,6 +48,12 @@ final class DockGeometryTests: XCTestCase {
         XCTAssertEqual(display.bottomDockBounds(itemCount: 5)?.height, 100)
     }
 
+    func testAutoHiddenDockOnlyShowsWhenItTakesSpace() {
+        XCTAssertFalse(DockGeometryProvider.dockIsRevealed(autohide: true, reservedBottom: 0))
+        XCTAssertTrue(DockGeometryProvider.dockIsRevealed(autohide: true, reservedBottom: 76))
+        XCTAssertTrue(DockGeometryProvider.dockIsRevealed(autohide: false, reservedBottom: 0))
+    }
+
     func testHiddenOrSideDockDoesNotInventABottomShelf() {
         let frame = CGRect(x: 0, y: 0, width: 1200, height: 800)
         let display = DisplayGeometry(frame: frame, visibleFrame: CGRect(x: 70, y: 0, width: 1130, height: 775))

@@ -334,6 +334,74 @@ final class SnowGameTests: XCTestCase {
         XCTAssertEqual(game.frame.bodies.first?.velocity, .zero)
     }
 
+    func testThreeSlightlyOffsetBallsStillCraftASnowman() {
+        var world = SnowWorld(size: size)
+        world.advance(elapsed: step, intensity: 0, locked: false)
+        for (x, y) in [(CGFloat(174), CGFloat(13)), (182, 39), (178, 65)] {
+            world.spawn(.ball, at: CGPoint(x: x, y: y))
+        }
+        world.advance(elapsed: step, intensity: 0, locked: false)
+        XCTAssertEqual(world.gameFrame.bodies.map(\.kind), [.snowman])
+    }
+
+    func testFastBallLeavesThroughTheSideEdge() throws {
+        var game = SnowGame(seed: 2)
+        game.spawn(.ball, at: CGPoint(x: 30, y: 100), width: size.width)
+        let id = try XCTUnwrap(game.frame.bodies.first?.id)
+        game.beginDrag(id: id)
+        game.drag(to: CGPoint(x: -20, y: 100), elapsed: 0.02, size: size)
+        game.endDrag()
+        for _ in 0..<10 { _ = game.advance(dt: 1.0 / 60, size: size, surface: { _, _ in 0 }) }
+        XCTAssertTrue(game.frame.bodies.isEmpty)
+    }
+
+    func testSlowBallStopsAtTheSideEdgeWithoutBouncing() throws {
+        var game = SnowGame(seed: 2)
+        game.spawn(.ball, at: CGPoint(x: 30, y: 100), width: size.width)
+        let id = try XCTUnwrap(game.frame.bodies.first?.id)
+        game.beginDrag(id: id)
+        game.drag(to: CGPoint(x: 13, y: 100), elapsed: 0.2, size: size)
+        game.endDrag()
+        for _ in 0..<5 { _ = game.advance(dt: 1.0 / 60, size: size, surface: { _, _ in 0 }) }
+        let ball = try XCTUnwrap(game.frame.bodies.first)
+        XCTAssertEqual(ball.velocity.dx, 0)
+        XCTAssertGreaterThanOrEqual(ball.center.x - ball.size.width / 2, -0.5)
+    }
+
+    func testGatherGrowsFromTheBase() throws {
+        var game = SnowGame(seed: 2)
+        game.beginRoll(at: CGPoint(x: 100, y: 50), width: size.width)
+        let before = try XCTUnwrap(game.frame.bodies.first)
+        game.gather(10)
+        let after = try XCTUnwrap(game.frame.bodies.first)
+        XCTAssertGreaterThan(after.size.width, before.size.width)
+        XCTAssertEqual(after.center.y - after.size.height / 2,
+                       before.center.y - before.size.height / 2, accuracy: 0.001)
+    }
+
+    func testMoveRestingBodiesIgnoresSubPointJitter() throws {
+        let old = SnowSupport(id: "dock", minX: 0, maxX: 420, y: 60, velocityX: 0)
+        let next = SnowSupport(id: "dock", minX: 0, maxX: 420, y: 60.4, velocityX: 0)
+        var game = SnowGame(seed: 2)
+        game.spawn(.ball, at: CGPoint(x: 200, y: 73), width: size.width)
+        let before = try XCTUnwrap(game.frame.bodies.first).center
+        game.moveRestingBodies(from: old, to: next)
+        XCTAssertEqual(game.frame.bodies.first?.center, before)
+    }
+
+    func testMoveRestingBodiesCarriesAStackWithFourPointGap() throws {
+        let old = SnowSupport(id: "dock", minX: 0, maxX: 420, y: 60, velocityX: 0)
+        let next = SnowSupport(id: "dock", minX: 0, maxX: 420, y: 72, velocityX: 0)
+        var game = SnowGame(seed: 2)
+        game.spawn(.ball, at: CGPoint(x: 200, y: 73), width: size.width)
+        game.spawn(.ball, at: CGPoint(x: 200, y: 103), width: size.width)
+        game.moveRestingBodies(from: old, to: next)
+        let bodies = game.frame.bodies
+        XCTAssertEqual(bodies.count, 2)
+        XCTAssertEqual(bodies[0].center.y, 85)
+        XCTAssertEqual(bodies[1].center.y, 115)
+    }
+
     private func settledWorld() throws -> SnowWorld {
         var world = SnowWorld(size: size)
         for _ in 0..<(60 * 40) { world.advance(elapsed: step, intensity: 1, locked: false) }
