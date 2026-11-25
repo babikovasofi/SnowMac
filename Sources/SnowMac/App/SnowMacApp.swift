@@ -171,8 +171,18 @@ final class SnowMacDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func pointIsOnStatusItem(_ point: NSPoint) -> Bool {
-        guard let button = statusItem?.button, let buttonWindow = button.window else { return false }
-        return buttonWindow.convertToScreen(button.convert(button.bounds, to: nil)).contains(point)
+        guard let button = statusItem?.button, let buttonWindow = button.window else {
+            return Self.statusItemContains(point, buttonFrame: nil)
+        }
+        return Self.statusItemContains(
+            point,
+            buttonFrame: buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        )
+    }
+
+    nonisolated static func statusItemContains(_ point: CGPoint, buttonFrame: CGRect?) -> Bool {
+        guard let buttonFrame else { return false }
+        return buttonFrame.contains(point)
     }
 
     nonisolated static func panelContentSize(in workArea: CGRect) -> CGSize {

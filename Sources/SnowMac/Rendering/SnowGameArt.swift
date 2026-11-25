@@ -92,6 +92,8 @@ func drawSnowplow(in canvas: GraphicsContext, at center: CGPoint, snowLoad: CGFl
     let beacon = Path(roundedRect: CGRect(x: left + 17, y: top - 3, width: 7, height: 4),
                       cornerRadius: 2)
     context.fill(beacon, with: .color(.orange))
+    let headlight = Path(ellipseIn: CGRect(x: left + 34, y: top + 9, width: 6, height: 6))
+    context.fill(headlight, with: .color(Color(red: 1, green: 0.9, blue: 0.56)))
     for offset in [9.0, 35.0] {
         let wheel = Path(ellipseIn: CGRect(x: left + offset, y: top + 20, width: 11, height: 11))
         let hub = Path(ellipseIn: CGRect(x: left + offset + 3, y: top + 23, width: 5, height: 5))

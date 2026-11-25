@@ -111,6 +111,20 @@ final class SnowWorldTests: XCTestCase {
         XCTAssertTrue(world.frame.flakes.allSatisfy { $0.position.x <= resized.width + 10 })
     }
 
+    func testResizedSurfaceInterpolatesColumnsByNormalizedPosition() {
+        var surface = SnowSurface(SnowSupport(id: "dock", minX: 0, maxX: 80, y: 10, velocityX: 0))
+        for index in surface.heights.indices {
+            surface.heights[index] = CGFloat(index)
+        }
+
+        surface.reshape(to: SnowSupport(id: "dock", minX: 0, maxX: 40, y: 10, velocityX: 0))
+
+        XCTAssertEqual(surface.heights.count, 5)
+        for (index, height) in surface.heights.enumerated() {
+            XCTAssertEqual(height, CGFloat(index) * 2 + 0.5, accuracy: 0.001)
+        }
+    }
+
     func testSupportAtOrAboveDisplayTopDoesNotCreateDrift() {
         var world = SnowWorld(size: size)
         let inside = SnowSupport(id: "inside", minX: 0, maxX: 80,

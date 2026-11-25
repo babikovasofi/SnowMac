@@ -20,7 +20,7 @@ final class SnowGameWindows {
             bodies.removeValue(forKey: id)?.orderOut(nil)
         }
         for body in snapshots {
-            let level = bodyLevel(for: body, drifts: drifts, dockBounds: dockBounds)
+            let level = Self.bodyLevel(for: body, drifts: drifts, dockBounds: dockBounds)
             let panel = bodies[body.id] ?? makeBody(body, level: level)
             guard let view = panel.contentView as? SnowBodyInteraction else { continue }
             view.kind = body.kind
@@ -111,7 +111,7 @@ final class SnowGameWindows {
         }
     }
 
-    private func bodyLevel(for body: SnowBody, drifts: [SnowDrift], dockBounds: CGRect?) -> NSWindow.Level {
+    static func bodyLevel(for body: SnowBody, drifts: [SnowDrift], dockBounds: CGRect?) -> NSWindow.Level {
         if let dock = dockBounds,
            body.center.x >= dock.minX, body.center.x <= dock.maxX,
            body.center.y >= dock.maxY - 16 {
