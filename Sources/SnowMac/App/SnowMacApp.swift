@@ -18,7 +18,10 @@ enum SnowMacApp {
 @MainActor
 final class SnowMacDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
-    private var popover: NSPopover?
+    private var panel: SnowMacPanel?
+    private var panelHost: NSHostingView<StatusPanel>?
+    private var globalClickMonitor: Any?
+    private var localClickMonitor: Any?
     private var coordinator: OverlayCoordinator?
     private var instanceLock: Int32 = -1
     private var preferences: SnowMacPreferences?
@@ -41,20 +44,26 @@ final class SnowMacDelegate: NSObject, NSApplicationDelegate {
         let preferences = SnowMacPreferences()
         self.preferences = preferences
 
-        let popover = NSPopover()
-        popover.behavior = .transient
-        let panel = NSHostingController(
-            rootView: StatusPanel(coordinator: coordinator, preferences: preferences)
-        )
-        panel.sizingOptions = []
-        popover.contentViewController = panel
-        self.popover = popover
+        let host = NSHostingView(rootView: StatusPanel(
+            coordinator: coordinator,
+            preferences: preferences,
+            onClose: { [weak self] in self?.hidePanel() }
+        ))
+        host.autoresizingMask = [.width, .height]
+        host.wantsLayer = true
+        host.layer?.cornerRadius = 12
+        host.layer?.masksToBounds = true
+        let panel = SnowMacPanel(contentRect: NSRect(x: 0, y: 0, width: 306, height: 505))
+        panel.contentView = host
+        panel.onClose = { [weak self] in self?.hidePanel() }
+        self.panel = panel
+        self.panelHost = host
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem = item
         item.button?.image = NSImage(systemSymbolName: "snowflake", accessibilityDescription: "SnowMac")
         item.button?.target = self
-        item.button?.action = #selector(togglePopover)
+        item.button?.action = #selector(togglePanel)
 
         coordinator.start()
         preferencesSubscription = preferences.$settings.sink { [weak self] settings in
@@ -70,6 +79,7 @@ final class SnowMacDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        hidePanel()
         appearanceObservation?.invalidate()
         preferencesSubscription?.cancel()
         coordinator?.stop()
@@ -102,24 +112,67 @@ final class SnowMacDelegate: NSObject, NSApplicationDelegate {
         coordinator?.setWallpaper(url)
     }
 
-    @objc private func togglePopover() {
-        guard let button = statusItem?.button, let popover else { return }
-        if popover.isShown {
-            popover.performClose(nil)
+    @objc private func togglePanel() {
+        if panel?.isVisible == true {
+            hidePanel()
         } else {
-            if let workArea = button.window?.screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
-                popover.contentSize = Self.panelContentSize(in: workArea)
-            }
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            DispatchQueue.main.async { [weak popover, weak button] in
-                guard let popover, popover.isShown, let button, let buttonWindow = button.window,
-                      let screen = buttonWindow.screen,
-                      let window = popover.contentViewController?.view.window else { return }
-                let anchor = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-                let origin = Self.panelOrigin(frame: window.frame, below: anchor, in: screen.visibleFrame)
-                if origin != window.frame.origin { window.setFrameOrigin(origin) }
-            }
+            showPanel()
         }
+    }
+
+    private func showPanel() {
+        guard let panel, let button = statusItem?.button, let buttonWindow = button.window,
+              let screen = buttonWindow.screen ?? NSScreen.main else { return }
+        let anchor = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
+        let frame = Self.panelFrame(anchor: anchor, in: screen.visibleFrame)
+        panelHost?.frame = CGRect(origin: .zero, size: frame.size)
+        panel.setFrame(frame, display: true)
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        installClickMonitors()
+    }
+
+    private func hidePanel() {
+        panel?.orderOut(nil)
+        removeClickMonitors()
+    }
+
+    private func installClickMonitors() {
+        removeClickMonitors()
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            self?.hidePanel()
+        }
+        localClickMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .keyDown]
+        ) { [weak self] event in
+            guard let self, let panel = self.panel, panel.isVisible else { return event }
+            if event.type == .keyDown {
+                if event.keyCode == 53 {
+                    self.hidePanel()
+                    return nil
+                }
+                return event
+            }
+            let point = NSEvent.mouseLocation
+            if !panel.frame.contains(point) && !self.pointIsOnStatusItem(point) {
+                self.hidePanel()
+            }
+            return event
+        }
+    }
+
+    private func removeClickMonitors() {
+        if let globalClickMonitor { NSEvent.removeMonitor(globalClickMonitor) }
+        if let localClickMonitor { NSEvent.removeMonitor(localClickMonitor) }
+        globalClickMonitor = nil
+        localClickMonitor = nil
+    }
+
+    private func pointIsOnStatusItem(_ point: NSPoint) -> Bool {
+        guard let button = statusItem?.button, let buttonWindow = button.window else { return false }
+        return buttonWindow.convertToScreen(button.convert(button.bounds, to: nil)).contains(point)
     }
 
     nonisolated static func panelContentSize(in workArea: CGRect) -> CGSize {
@@ -132,5 +185,44 @@ final class SnowMacDelegate: NSObject, NSApplicationDelegate {
             x: min(max(frame.minX, workArea.minX + 4), max(workArea.minX + 4, workArea.maxX - frame.width - 4)),
             y: max(workArea.minY + 4, min(workArea.maxY - 4, anchor.minY - 2) - frame.height)
         )
+    }
+
+    nonisolated static func panelFrame(anchor: CGRect, in workArea: CGRect) -> CGRect {
+        let margin: CGFloat = 4
+        let gap: CGFloat = 6
+        let width = max(1, min(306, workArea.width - 24))
+        let available = max(1, min(505, anchor.minY - workArea.minY - gap - margin * 2))
+        let size = CGSize(width: width, height: available)
+        let x = min(max(anchor.midX - width / 2, workArea.minX + margin),
+                    max(workArea.minX + margin, workArea.maxX - width - margin))
+        let y = max(workArea.minY + margin,
+                    min(workArea.maxY - margin, anchor.minY - gap) - size.height)
+        return CGRect(origin: CGPoint(x: x, y: y), size: size)
+    }
+}
+
+@MainActor
+final class SnowMacPanel: NSPanel {
+    var onClose: (() -> Void)?
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    override func cancelOperation(_ sender: Any?) {
+        onClose?()
+    }
+
+    init(contentRect: NSRect) {
+        super.init(contentRect: contentRect, styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue - 1)
+        collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        isMovable = false
+        hidesOnDeactivate = true
     }
 }

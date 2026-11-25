@@ -62,7 +62,7 @@ final class DisplaySnow {
 
     func setWallpaper(_ image: NSImage?) {
         wallpaperView.image = image
-        if isVisible && image != nil {
+        if image != nil {
             wallpaper.orderFrontRegardless()
         } else {
             wallpaper.orderOut(nil)
@@ -144,7 +144,6 @@ final class DisplaySnow {
             world.resetClock()
             world.cancelInteraction()
             gameWindows.hide()
-            wallpaper.orderOut(nil)
             falling.orderOut(nil)
             settled.orderOut(nil)
             dockSnow.orderOut(nil)
@@ -152,6 +151,21 @@ final class DisplaySnow {
             windowSnow.orderOut(nil)
         }
     }
+
+    func teardown() {
+        world.cancelInteraction()
+        gameWindows.hide()
+        isVisible = false
+        wallpaper.orderOut(nil)
+        falling.orderOut(nil)
+        settled.orderOut(nil)
+        dockSnow.orderOut(nil)
+        plowSnow.orderOut(nil)
+        windowSnow.orderOut(nil)
+    }
+
+    var isWallpaperVisible: Bool { wallpaper.isVisible }
+    var isFallingSnowVisible: Bool { falling.isVisible }
 }
 
 

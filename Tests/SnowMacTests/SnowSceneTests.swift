@@ -15,6 +15,40 @@ final class SnowSceneTests: XCTestCase {
         XCTAssertLessThan(positioned.maxY, anchor.minY)
     }
 
+    func testPanelFrameStaysInsideNotchedShortDisplay() {
+        let screen = CGRect(x: -640, y: -120, width: 640, height: 380)
+        let anchor = CGRect(x: -35, y: 250, width: 28, height: 28)
+        let frame = SnowMacDelegate.panelFrame(anchor: anchor, in: screen)
+        XCTAssertTrue(screen.contains(frame))
+        XCTAssertLessThanOrEqual(frame.maxY, anchor.minY)
+        XCTAssertLessThanOrEqual(frame.width, 306)
+        XCTAssertGreaterThan(frame.height, 0)
+    }
+
+    func testPanelFrameClampsToTheRightEdge() {
+        let screen = CGRect(x: 0, y: 0, width: 400, height: 800)
+        let anchor = CGRect(x: 380, y: 770, width: 28, height: 28)
+        let frame = SnowMacDelegate.panelFrame(anchor: anchor, in: screen)
+        XCTAssertTrue(screen.contains(frame))
+        XCTAssertLessThanOrEqual(frame.maxX, screen.maxX)
+    }
+
+    @MainActor
+    func testHidingSnowKeepsTheSceneBehindApps() throws {
+        guard let screen = NSScreen.screens.first else { throw XCTSkip("No local display") }
+        let display = DisplaySnow(screen: screen)
+        display.setWallpaper(NSImage(size: CGSize(width: 100, height: 60)))
+        display.setVisible(true)
+        XCTAssertTrue(display.isWallpaperVisible)
+        XCTAssertTrue(display.isFallingSnowVisible)
+
+        display.setVisible(false)
+        XCTAssertTrue(display.isWallpaperVisible)
+        XCTAssertFalse(display.isFallingSnowVisible)
+        display.teardown()
+        XCTAssertFalse(display.isWallpaperVisible)
+    }
+
     func testSystemLightingFollowsTheCurrentAppearanceAndOverridesAreStable() {
         XCTAssertFalse(SceneLighting.system.isNight(darkAppearance: false))
         XCTAssertTrue(SceneLighting.system.isNight(darkAppearance: true))

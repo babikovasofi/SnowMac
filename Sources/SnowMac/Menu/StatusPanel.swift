@@ -4,6 +4,7 @@ import SwiftUI
 struct StatusPanel: View {
     @ObservedObject var coordinator: OverlayCoordinator
     @ObservedObject var preferences: SnowMacPreferences
+    var onClose: () -> Void = {}
     @State private var showsSettings = false
     @State private var guideStep = 0
 
@@ -31,6 +32,8 @@ struct StatusPanel: View {
             footer
                 .padding(14)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var header: some View {
@@ -48,6 +51,14 @@ struct StatusPanel: View {
             .accessibilityLabel("Desktop interaction lock")
             .accessibilityValue(coordinator.isLocked ? "Locked" : "Unlocked")
             .help(coordinator.isLocked ? "Unlock desktop interaction" : "Lock desktop interaction")
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.semibold))
+                    .frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close panel")
+            .help("Close panel")
         }
     }
 
@@ -87,58 +98,73 @@ struct StatusPanel: View {
     }
 
     private var sceneControls: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Menu {
-                ForEach(SnowScene.allCases) { scene in
-                    Button {
-                        preferences.settings.scene = scene
-                    } label: {
-                        if scene == preferences.settings.scene {
-                            Label(scene.title, systemImage: "checkmark")
-                        } else {
-                            Label {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                scenePreview(for: preferences.settings.scene)
+                Menu {
+                    ForEach(SnowScene.allCases) { scene in
+                        Button {
+                            preferences.settings.scene = scene
+                        } label: {
+                            if scene == preferences.settings.scene {
+                                Label(scene.title, systemImage: "checkmark")
+                            } else {
                                 Text(scene.title)
-                            } icon: {
-                                scenePreview(for: scene)
                             }
                         }
                     }
-                }
-            } label: {
-                HStack {
-                    scenePreview(for: preferences.settings.scene)
-                    Text(preferences.settings.scene.title).lineLimit(1)
-                    Spacer()
-                }
-            }
-            .accessibilityLabel("Desktop scene")
-            .accessibilityValue(preferences.settings.scene.title)
-
-            if preferences.settings.scene != .current {
-                Picker("Lighting", selection: $preferences.settings.lighting) {
-                    ForEach(SceneLighting.allCases) { option in
-                        Text(option.title).tag(option)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(preferences.settings.scene.title).lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
-                .pickerStyle(.segmented)
+                .menuStyle(.borderlessButton)
+                .accessibilityLabel("Desktop scene")
+                .accessibilityValue(preferences.settings.scene.title)
+                Spacer(minLength: 0)
+            }
+
+            if preferences.settings.scene != .current {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Lighting")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Picker("Lighting", selection: $preferences.settings.lighting) {
+                        ForEach(SceneLighting.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+                .padding(8)
+                .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 8))
             }
         }
     }
 
     @ViewBuilder
     private func scenePreview(for scene: SnowScene) -> some View {
-        if let url = scene.previewURL(), let image = NSImage(contentsOf: url) {
-            Image(nsImage: image)
-                .resizable()
-                .aspectRatio(contentMode: .fill)
-                .frame(width: 36, height: 22)
-                .clipShape(.rect(cornerRadius: 3))
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: "photo")
-                .frame(width: 36, height: 22)
-                .accessibilityHidden(true)
+        Group {
+            if let url = scene.previewURL(), let image = NSImage(contentsOf: url) {
+                Image(nsImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+            } else {
+                Image(systemName: "photo")
+                    .resizable()
+                    .scaledToFit()
+                    .padding(10)
+                    .foregroundStyle(.secondary)
+            }
         }
+        .frame(width: 64, height: 40)
+        .clipShape(.rect(cornerRadius: 5))
+        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.quaternary))
+        .accessibilityHidden(true)
     }
 
     private var footer: some View {

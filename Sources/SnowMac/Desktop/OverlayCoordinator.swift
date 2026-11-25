@@ -100,6 +100,7 @@ final class OverlayCoordinator: NSObject, ObservableObject {
         guard !isSleeping else { return }
         closeWindows()
         resetMotion()
+        dockGeometry.invalidate()
         let screens = NSScreen.screens
         displays = screens.map { DisplaySnow(screen: $0) }
 
@@ -197,6 +198,7 @@ final class OverlayCoordinator: NSObject, ObservableObject {
     @objc private func spaceChanged() {
         cancelPlay()
         resetMotion()
+        dockGeometry.invalidate()
         for display in displays {
             display.world.update(size: display.geometry.frame.size, supports: [])
         }
@@ -238,7 +240,7 @@ final class OverlayCoordinator: NSObject, ObservableObject {
 
     private func closeWindows() {
         cancelPlay()
-        for display in displays { display.setVisible(false) }
+        for display in displays { display.teardown() }
         displays.removeAll()
     }
 
