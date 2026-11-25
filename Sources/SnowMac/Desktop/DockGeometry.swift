@@ -5,7 +5,8 @@ import CoreGraphics
 @MainActor
 final class DockGeometryProvider {
     private struct Snapshot {
-        let observedBounds: [CGRect]
+        let windowBounds: [CGRect]
+        let iconListBounds: [CGRect]
         let itemCount: Int
         let preferredTileSize: CGFloat?
     }
@@ -14,19 +15,29 @@ final class DockGeometryProvider {
     private var snapshot: Snapshot?
     private var lastRead = -TimeInterval.infinity
 
+    func invalidate() {
+        lastRead = -TimeInterval.infinity
+    }
+
     func bottomBounds(for display: DisplayGeometry, primaryFrame: CGRect) -> CGRect? {
         if let orientation = preferences?.string(forKey: "orientation"), orientation != "bottom" {
             return nil
         }
         let now = ProcessInfo.processInfo.systemUptime
-        if now - lastRead >= 0.75 {
+        if now - lastRead >= 0.35 {
             snapshot = readSnapshot()
             lastRead = now
         }
         guard let snapshot else { return nil }
         let liveVisibleFrame = NSScreen.screens.first { $0.frame == display.frame }?.visibleFrame
         let currentDisplay = DisplayGeometry(frame: display.frame, visibleFrame: liveVisibleFrame ?? display.visibleFrame)
-        for bounds in snapshot.observedBounds {
+        for bounds in snapshot.windowBounds {
+            let appKitBounds = DisplayGeometry.appKitRect(for: bounds, primaryFrame: primaryFrame)
+            if let dock = currentDisplay.localBottomDockBounds(observed: appKitBounds, horizontalPadding: 0) {
+                return dock
+            }
+        }
+        for bounds in snapshot.iconListBounds {
             let appKitBounds = DisplayGeometry.appKitRect(for: bounds, primaryFrame: primaryFrame)
             if let dock = currentDisplay.localBottomDockBounds(observed: appKitBounds, horizontalPadding: 8) {
                 return dock
@@ -42,7 +53,7 @@ final class DockGeometryProvider {
     private func readSnapshot() -> Snapshot {
         let applications = NSWorkspace.shared.runningApplications
         let dock = applications.first { $0.bundleIdentifier == "com.apple.dock" }
-        let observed = dock.flatMap { Self.accessibilityBounds(for: $0.processIdentifier) }
+        let iconList = dock.flatMap { Self.accessibilityBounds(for: $0.processIdentifier) }
         let windows = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
         let pinned = preferences?.array(forKey: "persistent-apps") as? [[String: Any]] ?? []
         let others = preferences?.array(forKey: "persistent-others") ?? []
@@ -54,21 +65,23 @@ final class DockGeometryProvider {
             app.bundleIdentifier.map { !known.contains($0) } ?? false
         }.count
 
-        // Quartz also returns windows on other Spaces; bound this fallback contribution.
-        let minimizedEstimate = preferences?.bool(forKey: "minimize-to-application") == true ? 0
-            : Self.minimizedEstimate(windows, owners: Set(regular.filter { !$0.isHidden }.map(\.processIdentifier)))
+        let dockLevel = Int(CGWindowLevelForKey(.dockWindow))
         let dockWindows = windows.compactMap { window -> CGRect? in
-            guard let dock, (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == dock.processIdentifier,
+            guard let dock,
+                  (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == dock.processIdentifier,
                   (window[kCGWindowIsOnscreen as String] as? Bool) == true,
-                  (window[kCGWindowLayer as String] as? Int) == Int(CGWindowLevelForKey(.dockWindow)) else {
+                  (window[kCGWindowLayer as String] as? Int) == dockLevel else {
                 return nil
             }
             return Self.bounds(of: window)
         }
+        let owners = Set(regular.filter { !$0.isHidden }.map(\.processIdentifier))
+        let minimized = Self.minimizedWindowCount(owners: owners)
         let tileSize = preferences?.double(forKey: "tilesize") ?? 0
-        return Snapshot(observedBounds: dockWindows + (observed.map { [$0] } ?? []),
+        return Snapshot(windowBounds: dockWindows,
+                        iconListBounds: iconList.map { [$0] } ?? [],
                         itemCount: 2 + pinned.count + others.count + min(3, recents.count)
-                            + unpinnedApps + minimizedEstimate,
+                            + unpinnedApps + minimized,
                         preferredTileSize: tileSize > 0 ? CGFloat(tileSize) : nil)
     }
 
@@ -81,16 +94,19 @@ final class DockGeometryProvider {
         return CGRect(dictionaryRepresentation: dictionary as CFDictionary)
     }
 
-    private static func minimizedEstimate(_ windows: [[String: Any]], owners: Set<pid_t>) -> Int {
-        let normal = Int(CGWindowLevelForKey(.normalWindow))
-        return min(6, windows.lazy.filter { window in
-            guard (window[kCGWindowIsOnscreen as String] as? Bool) != true,
-                  (window[kCGWindowLayer as String] as? Int) == normal,
-                  (window[kCGWindowAlpha as String] as? NSNumber)?.doubleValue == 1,
-                  let owner = (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
-                  owners.contains(owner), let bounds = bounds(of: window) else { return false }
-            return bounds.width >= 80 && bounds.height >= 48
-        }.count)
+    private static func minimizedWindowCount(owners: Set<pid_t>) -> Int {
+        guard AXIsProcessTrusted() else { return 0 }
+        var count = 0
+        for owner in owners.prefix(12) {
+            let app = AXUIElementCreateApplication(owner)
+            AXUIElementSetMessagingTimeout(app, 0.02)
+            guard let windows = attribute(kAXWindowsAttribute, of: app) as? [AXUIElement] else { continue }
+            for window in windows where boolAttribute(kAXMinimizedAttribute, of: window) == true {
+                count += 1
+                if count >= 8 { return count }
+            }
+        }
+        return count
     }
 
     private static func accessibilityBounds(for pid: pid_t) -> CGRect? {
@@ -124,5 +140,9 @@ final class DockGeometryProvider {
     private static func attribute(_ key: String, of element: AXUIElement) -> CFTypeRef? {
         var value: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, key as CFString, &value) == .success ? value : nil
+    }
+
+    private static func boolAttribute(_ key: String, of element: AXUIElement) -> Bool? {
+        (attribute(key, of: element) as? NSNumber)?.boolValue
     }
 }

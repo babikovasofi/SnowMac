@@ -28,6 +28,18 @@ final class DockGeometryTests: XCTestCase {
         XCTAssertNil(display.localBottomDockBounds(observed: frame))
     }
 
+    func testMeasuredDockBodyKeepsItsExactWidth() throws {
+        let display = DisplayGeometry(
+            frame: CGRect(x: 0, y: 0, width: 1470, height: 956),
+            visibleFrame: CGRect(x: 0, y: 74, width: 1470, height: 849)
+        )
+        let observed = CGRect(x: 100, y: 20, width: 600, height: 45)
+        let exact = try XCTUnwrap(display.localBottomDockBounds(observed: observed, horizontalPadding: 0))
+        XCTAssertEqual(exact.width, 600)
+        XCTAssertEqual(exact.height, 65)
+        XCTAssertEqual(exact.minX, 100)
+    }
+
     func testFallbackAllowsDockAtTheMaximumReservedHeight() {
         let display = DisplayGeometry(
             frame: CGRect(x: 0, y: 0, width: 800, height: 400),

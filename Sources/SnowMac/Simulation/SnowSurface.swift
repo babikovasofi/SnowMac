@@ -45,12 +45,24 @@ struct SnowSurface {
 
     mutating func reshape(to next: SnowSupport) {
         let columns = Self.columnCount(next)
-        if columns < heights.count {
-            heights.removeLast(heights.count - columns)
-        } else if columns > heights.count {
-            heights += Array(repeating: 0, count: columns - heights.count)
+        if columns != heights.count {
+            heights = Self.resample(heights, to: columns)
         }
         support = next
+    }
+
+    private static func resample(_ old: [CGFloat], to columns: Int) -> [CGFloat] {
+        guard !old.isEmpty else { return Array(repeating: 0, count: max(1, columns)) }
+        guard old.count != columns else { return old }
+        var result = [CGFloat](repeating: 0, count: max(1, columns))
+        for index in result.indices {
+            let position = (CGFloat(index) + 0.5) * CGFloat(old.count) / CGFloat(result.count) - 0.5
+            let lower = max(0, min(old.count - 1, Int(position.rounded(.down))))
+            let upper = max(0, min(old.count - 1, lower + 1))
+            let fraction = max(0, min(1, position - CGFloat(lower)))
+            result[index] = old[lower] + (old[upper] - old[lower]) * fraction
+        }
+        return result
     }
 
     mutating func deposit(at column: Int, radius: CGFloat, limit: CGFloat) {

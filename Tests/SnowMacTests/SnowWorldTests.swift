@@ -105,7 +105,9 @@ final class SnowWorldTests: XCTestCase {
         XCTAssertEqual(world.frame.size, resized)
         XCTAssertEqual(floor.right, resized.width)
         XCTAssertLessThan(floor.heights.count, originalFloor.heights.count)
-        XCTAssertEqual(floor.heights, Array(originalFloor.heights.prefix(floor.heights.count)))
+        XCTAssertGreaterThan(floor.heights.max() ?? 0, 0)
+        XCTAssertLessThanOrEqual(floor.heights.max() ?? 0, (originalFloor.heights.max() ?? 0) + 1)
+        XCTAssertNotEqual(floor.heights, Array(originalFloor.heights.prefix(floor.heights.count)))
         XCTAssertTrue(world.frame.flakes.allSatisfy { $0.position.x <= resized.width + 10 })
     }
 
@@ -328,6 +330,88 @@ final class SnowWorldTests: XCTestCase {
             world.advance(elapsed: step, intensity: 1, locked: false)
             XCTAssertLessThanOrEqual(world.frame.flakes.count, 32)
         }
+    }
+
+    func testDockResizeCarriesRestingBodiesAndTheirStack() throws {
+        var world = SnowWorld(size: size)
+        let top: CGFloat = 60
+        world.update(size: size, supports: [
+            SnowSupport(id: "dock", minX: 80, maxX: 240, y: top, velocityX: 0)
+        ])
+        world.advance(elapsed: step, intensity: 0, locked: false)
+        world.spawn(.ball, at: CGPoint(x: 160, y: top + 13))
+        world.spawn(.ball, at: CGPoint(x: 160, y: top + 39))
+        for _ in 0..<30 { world.advance(elapsed: step, intensity: 0, locked: false) }
+        XCTAssertEqual(world.gameFrame.bodies.count, 2)
+
+        world.update(size: size, supports: [
+            SnowSupport(id: "dock", minX: 60, maxX: 260, y: top + 12, velocityX: 0)
+        ])
+        let bodies = world.gameFrame.bodies
+        XCTAssertEqual(bodies.count, 2)
+        let lowest = try XCTUnwrap(bodies.min { $0.center.y < $1.center.y })
+        let highest = try XCTUnwrap(bodies.max { $0.center.y < $1.center.y })
+        XCTAssertEqual(lowest.center.y - lowest.size.height / 2, top + 12, accuracy: 1)
+        XCTAssertEqual(highest.center.y - highest.size.height / 2,
+                       lowest.center.y + lowest.size.height / 2, accuracy: 1)
+        XCTAssertGreaterThan(highest.center.y, lowest.center.y)
+    }
+
+    func testHiddenDockLetsRestingSnowFallToTheFloor() throws {
+        var world = SnowWorld(size: size)
+        let top: CGFloat = 60
+        world.update(size: size, supports: [
+            SnowSupport(id: "dock", minX: 80, maxX: 240, y: top, velocityX: 0)
+        ])
+        world.advance(elapsed: step, intensity: 0, locked: false)
+        world.spawn(.ball, at: CGPoint(x: 160, y: top + 13))
+        for _ in 0..<5 { world.advance(elapsed: step, intensity: 0, locked: false) }
+        XCTAssertEqual(world.gameFrame.bodies.first?.center.y, top + 13)
+
+        world.update(size: size, supports: [])
+        for _ in 0..<120 { world.advance(elapsed: step, intensity: 0, locked: false) }
+        let ball = try XCTUnwrap(world.gameFrame.bodies.first)
+        XCTAssertLessThan(ball.center.y - ball.size.height / 2, 5)
+    }
+
+    func testHardLandingLeavesALocalMoundAndFarColumnsStayPut() throws {
+        var world = SnowWorld(size: size)
+        world.advance(elapsed: step, intensity: 0, locked: false)
+        let before = try XCTUnwrap(world.frame.drifts.first).heights
+        let x: CGFloat = 160
+        world.spawn(.ball, at: CGPoint(x: x, y: 175))
+        for _ in 0..<90 { world.advance(elapsed: step, intensity: 0, locked: false) }
+
+        let ground = try XCTUnwrap(world.frame.drifts.first)
+        let column = Int((x - ground.firstColumnX) / ground.columnWidth)
+        let near = (max(0, column - 1)...min(ground.heights.count - 1, column + 1))
+            .map { ground.heights[$0] }.max() ?? 0
+        let farEnd = max(0, column - 5)
+        let far = ground.heights.prefix(farEnd).max() ?? 0
+        XCTAssertGreaterThan(near, 1)
+        XCTAssertLessThanOrEqual(far, (before.prefix(farEnd).max() ?? 0) + 0.5)
+    }
+
+    func testRollingBallStaysOnDockWhenItsFootprintOverlaps() throws {
+        var world = SnowWorld(size: size)
+        let top: CGFloat = 60
+        world.update(size: size, supports: [
+            SnowSupport(id: "dock", minX: 100, maxX: 220, y: top, velocityX: 0)
+        ])
+        for _ in 0..<(60 * 20) {
+            world.advance(elapsed: step, intensity: 1, locked: false)
+        }
+        let dock = try XCTUnwrap(world.frame.drifts.first { $0.id == "dock" })
+        let column = dock.heights.indices
+            .filter { $0 > dock.heights.count / 4 && $0 < dock.heights.count / 2 }
+            .max { dock.heights[$0] < dock.heights[$1] } ?? dock.heights.count / 3
+        let x = dock.firstColumnX + (CGFloat(column) + 0.5) * dock.columnWidth
+        let surface = top + dock.heights[column]
+        XCTAssertTrue(world.beginRoll(at: CGPoint(x: x, y: surface)))
+
+        world.roll(to: CGPoint(x: dock.left - 3, y: surface), elapsed: 0.1)
+        let held = try XCTUnwrap(world.gameFrame.bodies.first)
+        XCTAssertGreaterThanOrEqual(held.center.y - held.size.height / 2, top - 1)
     }
 
     private func mass(on id: String, in frame: SnowFrame) -> CGFloat {

@@ -118,7 +118,7 @@ struct SnowWorld {
         game.gather(gathered)
         rollPoint = point
         let radius = (game.heldBody?.size.height ?? 12) / 2
-        let top = rollSurface(at: point, requiresSnow: false)?.top
+        let top = rollTopForFootprint(at: point, radius: radius, requiresSnow: false)
         let center = CGPoint(x: point.x, y: top.map { $0 + radius } ?? point.y)
         game.drag(to: center, elapsed: elapsed, size: size)
         if gathered >= 1, let top {
@@ -136,6 +136,23 @@ struct SnowWorld {
             }
         }
         return rollTop(for: floor, at: point, requiresSnow: requiresSnow).map { (nil, $0) }
+    }
+
+    private func rollTopForFootprint(at point: CGPoint, radius: CGFloat, requiresSnow: Bool) -> CGFloat? {
+        var best: CGFloat?
+        let samples = [point.x - radius + 3, point.x, point.x + radius - 3]
+        for sample in samples where sample.isFinite {
+            let probe = CGPoint(x: sample, y: point.y)
+            for index in supports.indices {
+                if let top = rollTop(for: supports[index], at: probe, requiresSnow: requiresSnow) {
+                    best = max(best ?? top, top)
+                }
+            }
+            if let top = rollTop(for: floor, at: probe, requiresSnow: requiresSnow) {
+                best = max(best ?? top, top)
+            }
+        }
+        return best
     }
 
     private func rollTop(for surface: SnowSurface, at point: CGPoint, requiresSnow: Bool) -> CGFloat? {
@@ -201,6 +218,8 @@ struct SnowWorld {
             if $0.support.y == $1.support.y { return $0.support.id < $1.support.id }
             return $0.support.y > $1.support.y
         }
+        game.moveRestingBodies(from: old["dock"]?.support,
+                               to: supports.first { $0.support.id == "dock" }?.support)
     }
 
     mutating func advance(elapsed: TimeInterval, intensity: Double, locked: Bool, floorDepth: CGFloat = 40,
@@ -292,6 +311,7 @@ struct SnowWorld {
             return height
         }
         for point in game.advance(dt: dt, size: size, surface: collisionSurface) {
+            depositMound(at: point)
             scatter(at: point, count: 26, spread: 210)
         }
         guard let plow = game.advancePlow(dt: dt, width: size.width, floor: terrain) else { return }
@@ -302,6 +322,29 @@ struct SnowWorld {
         }
         if plow.clearsDock, let index = supports.firstIndex(where: { $0.support.id == "dock" }) {
             _ = supports[index].sweep(at: plow.x, radius: 15, direction: -1)
+        }
+    }
+
+    private mutating func depositMound(at point: CGPoint) {
+        guard point.x.isFinite, point.y.isFinite else { return }
+        var bestIndex: Int?
+        var bestTop = -CGFloat.infinity
+        for index in supports.indices {
+            guard let column = supports[index].column(at: point.x) else { continue }
+            let top = supports[index].support.y + supports[index].heights[column]
+            if top <= point.y + 8, top > bestTop {
+                bestTop = top
+                bestIndex = index
+            }
+        }
+        if let index = bestIndex, let column = supports[index].column(at: point.x) {
+            let existing = supports[index].heights[column]
+            supports[index].deposit(at: column, radius: 6, limit: max(existing + 5, 7))
+            return
+        }
+        if let column = floor.column(at: point.x) {
+            let existing = floor.heights[column]
+            floor.deposit(at: column, radius: 6, limit: max(existing + 5, 7))
         }
     }
 

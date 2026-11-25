@@ -114,6 +114,10 @@ struct SnowGame {
     }
 
     mutating func endDrag() {
+        if let index = bodies.firstIndex(where: { $0.id == dragID }),
+           hypot(bodies[index].velocity.dx, bodies[index].velocity.dy) < 60 {
+            bodies[index].velocity = .zero
+        }
         dragID = nil
     }
 
@@ -125,6 +129,38 @@ struct SnowGame {
         plowX = nil
         plowPoint = nil
         plowLoad = 0
+    }
+
+    mutating func moveRestingBodies(from old: SnowSupport?, to new: SnowSupport?) {
+        guard let old, let new else { return }
+        guard abs(old.y - new.y) > 0.5 || old.minX != new.minX || old.maxX != new.maxX else { return }
+        let delta = new.y - old.y
+        var moved: Set<Int> = []
+        var changed = true
+        while changed {
+            changed = false
+            for index in bodies.indices where !moved.contains(bodies[index].id) {
+                let body = bodies[index]
+                guard hypot(body.velocity.dx, body.velocity.dy) < 20 else { continue }
+                let bottom = body.center.y - body.size.height / 2
+                let directlyOnDock = body.center.x >= old.minX && body.center.x <= old.maxX
+                    && abs(bottom - old.y) <= 4
+                let support = bodies.first { support in
+                    moved.contains(support.id)
+                        && abs(support.center.x - body.center.x)
+                            < (support.size.width + body.size.width) / 2
+                        && abs(support.center.y + support.size.height / 2 - delta - bottom) <= 4
+                }
+                guard directlyOnDock || support != nil else { continue }
+                let nextBottom = directlyOnDock ? new.y : bottom + delta
+                let radius = body.size.width / 2
+                let x = min(max(new.minX + radius, body.center.x), max(new.minX + radius, new.maxX - radius))
+                bodies[index].center = CGPoint(x: x, y: nextBottom + body.size.height / 2)
+                bodies[index].velocity = .zero
+                moved.insert(body.id)
+                changed = true
+            }
+        }
     }
 
     mutating func startPlow(clearsDock: Bool, width: CGFloat) {

@@ -324,6 +324,16 @@ final class SnowGameTests: XCTestCase {
         XCTAssertGreaterThan(world.gameFrame.plowLoad, 0)
     }
 
+    func testGentleReleaseSettlesWithoutThrow() throws {
+        var game = SnowGame(seed: 2)
+        game.spawn(.ball, at: CGPoint(x: 100, y: 100), width: size.width)
+        let id = try XCTUnwrap(game.frame.bodies.first?.id)
+        game.beginDrag(id: id)
+        game.drag(to: CGPoint(x: 101, y: 100), elapsed: 0.2, size: size)
+        game.endDrag()
+        XCTAssertEqual(game.frame.bodies.first?.velocity, .zero)
+    }
+
     private func settledWorld() throws -> SnowWorld {
         var world = SnowWorld(size: size)
         for _ in 0..<(60 * 40) { world.advance(elapsed: step, intensity: 1, locked: false) }
