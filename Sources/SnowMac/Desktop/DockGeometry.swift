@@ -8,7 +8,6 @@ final class DockGeometryProvider {
         let windowBounds: [CGRect]
         let iconListBounds: [CGRect]
         let itemCount: Int
-        let preferredTileSize: CGFloat?
     }
 
     private let preferences = UserDefaults(suiteName: "com.apple.dock")
@@ -53,11 +52,7 @@ final class DockGeometryProvider {
                 return dock
             }
         }
-        let verticalPadding: CGFloat
-        if #available(macOS 26, *) { verticalPadding = 26 } else { verticalPadding = 20 }
-        return currentDisplay.bottomDockBounds(itemCount: snapshot.itemCount,
-                                               preferredTileSize: snapshot.preferredTileSize,
-                                               verticalPadding: verticalPadding)
+        return currentDisplay.bottomDockBounds(itemCount: snapshot.itemCount)
     }
 
     private func readSnapshot() -> Snapshot {
@@ -87,12 +82,10 @@ final class DockGeometryProvider {
         }
         let owners = Set(regular.filter { !$0.isHidden }.map(\.processIdentifier))
         let minimized = Self.minimizedWindowCount(owners: owners)
-        let tileSize = preferences?.double(forKey: "tilesize") ?? 0
         return Snapshot(windowBounds: dockWindows,
                         iconListBounds: iconList.map { [$0] } ?? [],
                         itemCount: 2 + pinned.count + others.count + min(3, recents.count)
-                            + unpinnedApps + minimized,
-                        preferredTileSize: tileSize > 0 ? CGFloat(tileSize) : nil)
+                            + unpinnedApps + minimized)
     }
 
     private static func tileBundleIdentifier(_ tile: [String: Any]) -> String? {

@@ -206,6 +206,7 @@ final class DisplayGeometryTests: XCTestCase {
             !existing.contains(ObjectIdentifier($0)) && $0.frame.size == snowball.size
         })
         XCTAssertTrue(bodyWindow.isVisible)
+        XCTAssertLessThan(bodyWindow.level.rawValue, NSWindow.Level.normal.rawValue)
         XCTAssertFalse(bodyWindow.ignoresMouseEvents)
 
         game.synchronize(bodies: [snowball], locked: true, tool: .shovel)
@@ -229,20 +230,12 @@ final class DisplayGeometryTests: XCTestCase {
     }
 
     @MainActor
-    func testGameBodyOnTheDockSitsAboveTheDockWindow() {
-        let dock = CGRect(x: 100, y: 0, width: 200, height: 60)
-        let body = SnowBody(id: 1, kind: .ball, center: CGPoint(x: 150, y: 80))
-        let level = SnowGameWindows.bodyLevel(for: body, drifts: [], dockBounds: dock)
-        XCTAssertGreaterThan(level.rawValue, Int(CGWindowLevelForKey(.dockWindow)))
-    }
-
-    @MainActor
-    func testGameBodyOnAWindowEdgeSitsAboveTheWindowSnow() {
-        let drift = SnowDrift(id: "window-1", left: 40, right: 240, baseY: 120,
-                              firstColumnX: 40, columnWidth: 8, heights: [4, 4, 4])
-        let body = SnowBody(id: 2, kind: .ball, center: CGPoint(x: 120, y: 134))
-        let level = SnowGameWindows.bodyLevel(for: body, drifts: [drift], dockBounds: nil)
-        XCTAssertGreaterThan(level.rawValue, NSWindow.Level.normal.rawValue)
+    func testGameWindowsOrderBodiesAboveInputAndBelowAppsAndDock() {
+        let body = SnowGameWindows.bodyLevel.rawValue
+        let input = SnowGameWindows.inputLevel.rawValue
+        XCTAssertLessThan(input, body)
+        XCTAssertLessThan(body, NSWindow.Level.normal.rawValue)
+        XCTAssertLessThan(body, Int(CGWindowLevelForKey(.dockWindow)))
     }
 
     private func window(_ number: CGWindowID, _ frame: CGRect, isSupport: Bool = true) -> DesktopWindow {

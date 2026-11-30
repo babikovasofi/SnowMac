@@ -27,39 +27,54 @@ struct SnowBodyArt: View {
                             .padding(3)
                     }
             case .snowman:
-                snowman(size: size)
+                snowman
             }
         }
         .accessibilityHidden(true)
     }
 
-    private func snowman(size: CGSize) -> some View {
-        ZStack(alignment: .top) {
-            Circle().fill(frost)
-                .frame(width: size.width * 0.90)
-                .position(x: size.width / 2, y: size.height * 0.76)
-            Circle().fill(frost)
-                .frame(width: size.width * 0.70)
-                .position(x: size.width / 2, y: size.height * 0.52)
-            Circle().fill(frost)
-                .frame(width: size.width * 0.56)
-                .position(x: size.width / 2, y: size.height * 0.30)
-            RoundedRectangle(cornerRadius: 2)
-                .fill(Color(red: 0.56, green: 0.12, blue: 0.16))
-                .frame(width: size.width * 0.53, height: max(2, size.height * 0.07))
-                .rotationEffect(.degrees(-8))
-                .position(x: size.width / 2, y: size.height * 0.44)
-            HStack(spacing: size.width * 0.09) {
-                Circle().fill(.black.opacity(0.8))
-                Circle().fill(.black.opacity(0.8))
+    private var snowman: some View {
+        Canvas { canvas, bounds in
+            var ctx = canvas
+            ctx.scaleBy(x: bounds.width / 42, y: bounds.height / 82)
+            var branches = Path()
+            for side: CGFloat in [-1, 1] {
+                func twig(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                    CGPoint(x: 21 + side * x, y: y)
+                }
+                branches.move(to: twig(9, 42))
+                branches.addLine(to: twig(15, 38))
+                branches.addLine(to: twig(20, 31))
+                branches.move(to: twig(17, 35))
+                branches.addLine(to: twig(20, 35))
             }
-            .frame(width: size.width * 0.25, height: max(2, size.width * 0.055))
-            .position(x: size.width / 2, y: size.height * 0.28)
-            Capsule()
-                .fill(.orange)
-                .frame(width: max(3, size.width * 0.17), height: max(1.5, size.width * 0.05))
-                .rotationEffect(.degrees(-10))
-                .position(x: size.width * 0.55, y: size.height * 0.34)
+            ctx.stroke(branches, with: .color(Color(red: 0.31, green: 0.20, blue: 0.15)),
+                       style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            for (y, radius): (CGFloat, CGFloat) in [(65, 17), (38, 14), (16, 11)] {
+                let rect = CGRect(x: 21 - radius, y: y - radius, width: 2 * radius, height: 2 * radius)
+                ctx.fill(Path(ellipseIn: rect), with: .radialGradient(
+                    Gradient(colors: [.white, Color(red: 0.90, green: 0.95, blue: 0.99),
+                                      Color(red: 0.66, green: 0.79, blue: 0.88)]),
+                    center: CGPoint(x: 21 - radius * 0.32, y: y - radius * 0.38),
+                    startRadius: 0, endRadius: radius * 1.5))
+            }
+            let scarf = Color(red: 0.65, green: 0.12, blue: 0.18)
+            for rect in [CGRect(x: 13, y: 24, width: 16, height: 3),
+                         CGRect(x: 25, y: 25, width: 3, height: 8)] {
+                ctx.fill(Path(roundedRect: rect, cornerRadius: 1.3), with: .color(scarf))
+            }
+            for (x, y, r): (CGFloat, CGFloat, CGFloat) in [(18, 14, 1), (24, 14, 1),
+                    (19, 21, 0.65), (21, 21.5, 0.65), (23, 21, 0.65),
+                    (21, 34, 1.35), (21, 40, 1.35), (21, 46, 1.35)] {
+                ctx.fill(Path(ellipseIn: CGRect(x: x-r, y: y-r, width: 2*r, height: 2*r)),
+                         with: .color(Color(white: 0.16)))
+            }
+            var carrot = Path()
+            carrot.move(to: CGPoint(x: 20, y: 16))
+            carrot.addLine(to: CGPoint(x: 27, y: 18))
+            carrot.addLine(to: CGPoint(x: 20, y: 19))
+            carrot.closeSubpath()
+            ctx.fill(carrot, with: .color(.orange))
         }
     }
 }

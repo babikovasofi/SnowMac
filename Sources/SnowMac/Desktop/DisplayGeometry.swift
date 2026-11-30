@@ -7,17 +7,18 @@ struct DisplayGeometry: Equatable {
 
     func bottomDockBounds(
         itemCount: Int,
-        preferredTileSize: CGFloat? = nil,
         verticalPadding: CGFloat = 20
     ) -> CGRect? {
         let reserved = visibleFrame.minY - frame.minY
         guard reserved >= 24, reserved <= frame.height / 4,
               visibleFrame.width >= frame.width - 2 else { return nil }
         let tileSize = max(12, reserved - verticalPadding)
-        let maxWidth = frame.width - 2 * max(8, tileSize * 0.75)
-        let compressed = preferredTileSize.map { $0 - tileSize >= 4 } ?? false
-        let estimatedWidth = CGFloat(max(itemCount, 2)) * (tileSize + 8) + 12
-        let width = compressed ? maxWidth : min(maxWidth, estimatedWidth)
+        let edgeInset: CGFloat = 8
+        let maxWidth = frame.width - 2 * edgeInset
+        let tileSpacing: CGFloat = 2
+        let sectionAndEdgePadding = 20 + tileSize * 0.6
+        let estimatedWidth = CGFloat(max(itemCount, 2)) * (tileSize + tileSpacing) + sectionAndEdgePadding
+        let width = min(maxWidth, estimatedWidth)
         guard width > 0 else { return nil }
         return CGRect(x: (frame.width - width) / 2, y: 0, width: width, height: reserved)
     }

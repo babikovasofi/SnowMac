@@ -20,6 +20,7 @@ struct SnowBody: Equatable, Identifiable {
     let kind: SnowBodyKind
     var center: CGPoint
     var velocity: CGVector = .zero
+    var wasThrown = false
     var rolledDiameter: CGFloat?
 
     var size: CGSize {
@@ -78,6 +79,7 @@ struct SnowGame {
     mutating func beginDrag(id: Int) {
         guard let index = bodies.firstIndex(where: { $0.id == id }) else { return }
         dragID = id
+        bodies[index].wasThrown = false
         bodies[index].velocity = .zero
     }
 
@@ -117,14 +119,17 @@ struct SnowGame {
     }
 
     mutating func endDrag() {
-        if let index = bodies.firstIndex(where: { $0.id == dragID }),
-           hypot(bodies[index].velocity.dx, bodies[index].velocity.dy) < 60 {
-            bodies[index].velocity = .zero
+        if let index = bodies.firstIndex(where: { $0.id == dragID }) {
+            let velocity = bodies[index].velocity
+            let speed = hypot(velocity.dx, velocity.dy)
+            if speed < 60 { bodies[index].velocity = .zero }
+            bodies[index].wasThrown = bodies[index].kind == .snowman && speed >= 60
         }
         dragID = nil
     }
 
     mutating func cancelInteraction() {
+        for index in bodies.indices { bodies[index].wasThrown = false }
         if let index = bodies.firstIndex(where: { $0.id == dragID }) {
             bodies[index].velocity = .zero
         }
@@ -257,11 +262,13 @@ struct SnowGame {
         let terrain = surface(nextX, oldBottom)
         let contact = highestSupport(for: body, x: nextX, oldBottom: oldBottom, terrain: terrain)
         let grounded = velocity.dy <= 0 && nextY - radius <= contact
-        if grounded && contact == terrain && body.kind == .ball
-            && (velocity.dy < -310 || abs(velocity.dx) > 530) {
+        let ballImpact = body.kind == .ball && (velocity.dy < -310 || abs(velocity.dx) > 530)
+        let snowmanImpact = body.wasThrown && velocity.dy < -310
+        if grounded && contact == terrain && (ballImpact || snowmanImpact) {
             return .impact(CGPoint(x: nextX, y: contact + 3))
         }
         if grounded {
+            bodies[index].wasThrown = false
             velocity.dy = 0
             velocity.dx *= max(0, 1 - 9 * dt)
         }

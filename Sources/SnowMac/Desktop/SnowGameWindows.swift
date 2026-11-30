@@ -13,21 +13,18 @@ final class SnowGameWindows {
 
     func synchronize(bodies snapshots: [SnowBody], locked: Bool, tool: DesktopSnowTool, snowFrame: SnowFrame? = nil) {
         let frame = snowFrame ?? display?.world.frame
-        let drifts = frame?.drifts ?? []
         let dockBounds = display?.dockBounds
         let identities = Set(snapshots.map(\.id))
         for id in Array(bodies.keys) where !identities.contains(id) {
             bodies.removeValue(forKey: id)?.orderOut(nil)
         }
         for body in snapshots {
-            let level = Self.bodyLevel(for: body, drifts: drifts, dockBounds: dockBounds)
-            let panel = bodies[body.id] ?? makeBody(body, level: level)
+            let panel = bodies[body.id] ?? makeBody(body)
             guard let view = panel.contentView as? SnowBodyInteraction else { continue }
             view.kind = body.kind
             if locked { view.cancel() }
             panel.ignoresMouseEvents = locked
             let frame = screenFrame(for: body)
-            if panel.level != level { panel.level = level }
             if panel.frame != frame { panel.setFrame(frame, display: false) }
             if !panel.isVisible { panel.orderFrontRegardless() }
         }
@@ -70,8 +67,6 @@ final class SnowGameWindows {
         for (index, region) in regions.enumerated() {
             let panel = index < snowPanels.count ? snowPanels[index] : makeSnowPanel()
             let windowFrame = region.rect.offsetBy(dx: origin.x, dy: origin.y)
-            let level = level(for: region.kind)
-            if panel.level != level { panel.level = level }
             if panel.frame != windowFrame { panel.setFrame(windowFrame, display: false) }
             (panel.contentView as? SnowSurfaceInteraction)?.usesShovel = tool == .shovel
             if !panel.isVisible { panel.orderFrontRegardless() }
@@ -82,7 +77,7 @@ final class SnowGameWindows {
     }
 
     private func makeSnowPanel() -> PassiveSnowPanel {
-        let panel = PassiveSnowPanel(frame: .zero, level: .normal)
+        let panel = PassiveSnowPanel(frame: .zero, level: Self.inputLevel)
         let view = SnowSurfaceInteraction()
         view.begin = { [weak self] point in
             guard let self, let display else { return false }
@@ -103,34 +98,8 @@ final class SnowGameWindows {
         return panel
     }
 
-    private func level(for kind: SnowInputRegions.Kind) -> NSWindow.Level {
-        switch kind {
-        case .ground: Self.groundInputLevel
-        case .dock: Self.dockInputLevel
-        case .window: Self.windowInputLevel
-        }
-    }
-
-    static func bodyLevel(for body: SnowBody, drifts: [SnowDrift], dockBounds: CGRect?) -> NSWindow.Level {
-        if let dock = dockBounds,
-           body.center.x >= dock.minX, body.center.x <= dock.maxX,
-           body.center.y >= dock.maxY - 16 {
-            return NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 3)
-        }
-        let bottom = body.center.y - body.size.height / 2
-        let restingAboveWindow = drifts.contains { drift in
-            drift.id != nil && drift.id != "dock" &&
-                body.center.x >= drift.left && body.center.x <= drift.right &&
-                bottom >= drift.baseY - 4 && bottom <= drift.baseY + 40
-        }
-        if restingAboveWindow {
-            return NSWindow.Level(rawValue: Self.windowInputLevel.rawValue + 1)
-        }
-        return NSWindow.Level(rawValue: Self.groundInputLevel.rawValue + 1)
-    }
-
-    private func makeBody(_ body: SnowBody, level: NSWindow.Level) -> PassiveSnowPanel {
-        let panel = PassiveSnowPanel(frame: screenFrame(for: body), level: level)
+    private func makeBody(_ body: SnowBody) -> PassiveSnowPanel {
+        let panel = PassiveSnowPanel(frame: screenFrame(for: body), level: Self.bodyLevel)
         let view = SnowBodyInteraction(rootView: SnowBodyArt(kind: body.kind))
         view.begin = { [weak display] in display?.world.beginDrag(id: body.id) }
         view.move = { [weak self] point, elapsed in
@@ -155,9 +124,8 @@ final class SnowGameWindows {
         return CGPoint(x: point.x - origin.x, y: point.y - origin.y)
     }
 
-    private static let groundInputLevel = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 2)
-    private static let dockInputLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) - 5)
-    private static let windowInputLevel = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue + 1)
+    static let inputLevel = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 2)
+    static let bodyLevel = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1)
 }
 
 @MainActor
@@ -294,6 +262,9 @@ enum SnowInputRegions {
         if drift.id == "dock" {
             distance = min(x - drift.left, drift.right - x)
             taper = 18
+        } else if drift.id == nil, let dock = dockBounds {
+            distance = max(dock.minX - x, x - dock.maxX)
+            taper = max(drift.columnWidth, dock.height * 0.45)
         } else {
             return 1
         }

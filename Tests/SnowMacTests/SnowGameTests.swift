@@ -5,6 +5,38 @@ final class SnowGameTests: XCTestCase {
     private let size = CGSize(width: 420, height: 300)
     private let step = 1.0 / 60
 
+    func testThrownSnowmanBreaksOnceOnFloorAndDock() throws {
+        for base: CGFloat in [0, 60] {
+            var game = SnowGame(seed: 2)
+            game.spawn(.snowman, at: CGPoint(x: 150, y: base + 41), width: size.width)
+            game.beginDrag(id: try XCTUnwrap(game.frame.bodies.first?.id))
+            game.drag(to: CGPoint(x: 150, y: base + 65), elapsed: 0.05, size: size)
+            game.endDrag()
+            XCTAssertTrue(game.advance(dt: step, size: size) { _, _ in base }.isEmpty)
+            XCTAssertGreaterThan(try XCTUnwrap(game.frame.bodies.first?.center.y), base + 65)
+            var impacts: [CGPoint] = []
+            for _ in 0..<180 {
+                impacts += game.advance(dt: step, size: size) { _, _ in base }
+            }
+            XCTAssertEqual(impacts, [CGPoint(x: 150, y: base + 3)])
+            XCTAssertTrue(game.frame.bodies.isEmpty)
+        }
+    }
+
+    func testGentlyReleasedSnowmanSurvivesFall() throws {
+        var game = SnowGame(seed: 2)
+        game.spawn(.snowman, at: CGPoint(x: 150, y: 220), width: size.width)
+        let id = try XCTUnwrap(game.frame.bodies.first?.id)
+        game.beginDrag(id: id)
+        game.drag(to: CGPoint(x: 150, y: 221), elapsed: 0.1, size: size)
+        game.endDrag()
+        for _ in 0..<120 {
+            XCTAssertTrue(game.advance(dt: step, size: size) { _, _ in 0 }.isEmpty)
+        }
+        XCTAssertEqual(game.frame.bodies.first?.id, id)
+        XCTAssertEqual(game.frame.bodies.first?.center.y, 41)
+    }
+
     func testBallStopsOnExactGroundContact() throws {
         var game = SnowGame(seed: 2)
         game.spawn(.ball, at: CGPoint(x: 100, y: 55.5), width: size.width)

@@ -319,7 +319,9 @@ final class OverlayCoordinator: NSObject, ObservableObject {
                                         y: display.geometry.frame.minY + dock.minY,
                                         width: dock.width, height: dock.height)
                 display.dockCovered = Self.windowCoversDock(windows, dock: screenDock)
-                supports.append(SnowSupport(id: "dock", minX: dock.minX, maxX: dock.maxX,
+                // The rounded shoulders do not support a horizontal snow layer.
+                let topEdge = dock.insetBy(dx: min(dock.height * 0.22, dock.width * 0.1), dy: 0)
+                supports.append(SnowSupport(id: "dock", minX: topEdge.minX, maxX: topEdge.maxX,
                                             y: dock.maxY, velocityX: 0))
             } else {
                 display.dockCovered = false

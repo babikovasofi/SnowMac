@@ -17,6 +17,20 @@ final class SnowInputTests: XCTestCase {
         XCTAssertTrue(regions.contains { $0.kind == .dock && $0.rect.minY == dock.maxY })
     }
 
+    func testGroundSnowTapersOnBothSidesOfDock() {
+        let dock = CGRect(x: 200, y: 0, width: 200, height: 60)
+        let ground = drift(id: nil, left: 0, width: 600, baseY: 0)
+        func depth(_ x: CGFloat) -> CGFloat {
+            SnowInputRegions.depthScale(at: x, drift: ground, dockBounds: dock)
+        }
+        XCTAssertEqual(depth(150), 1)
+        XCTAssertGreaterThan(depth(190), 0)
+        XCTAssertLessThan(depth(190), 1)
+        XCTAssertEqual(depth(190), depth(410))
+        XCTAssertEqual(depth(200), 0)
+        XCTAssertEqual(depth(300), 0)
+    }
+
     func testWindowInputUsesOnlyVisibleSnowAndStaysAboveItsEdge() {
         let frame = SnowFrame(size: CGSize(width: 300, height: 180), flakes: [], drifts: [
             SnowDrift(id: "window", left: 55, right: 82, baseY: 121, firstColumnX: 50,

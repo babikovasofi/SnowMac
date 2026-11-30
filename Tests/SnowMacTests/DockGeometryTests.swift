@@ -2,19 +2,64 @@ import XCTest
 @testable import SnowMac
 
 final class DockGeometryTests: XCTestCase {
-    func testCompressedDockExpandsToTheMeasuredDisplayWidth() throws {
+    func testWideDockEstimateIsLimitedToTheDisplayWidth() throws {
         let display = DisplayGeometry(
             frame: CGRect(x: 0, y: 0, width: 1470, height: 956),
             visibleFrame: CGRect(x: 0, y: 74, width: 1470, height: 849)
         )
         let bounds = try XCTUnwrap(display.bottomDockBounds(
-            itemCount: 19, preferredTileSize: 55, verticalPadding: 26
+            itemCount: 30, verticalPadding: 26
         ))
 
         XCTAssertEqual(bounds.midX, 735)
-        XCTAssertEqual(bounds.width, 1398)
+        XCTAssertEqual(bounds.width, 1454)
         XCTAssertEqual(bounds.height, 74)
         XCTAssertGreaterThan(bounds.minX, 0)
+    }
+
+    func testFallbackWidthFollowsLiveDockHeight() throws {
+        let frame = CGRect(x: 0, y: 0, width: 1470, height: 956)
+        let widths = try [43.0, 63.0, 35.0].map { height in
+            let display = DisplayGeometry(
+                frame: frame,
+                visibleFrame: CGRect(x: 0, y: height, width: frame.width, height: 800)
+            )
+            return try XCTUnwrap(display.bottomDockBounds(
+                itemCount: 20
+            )).width
+        }
+
+        XCTAssertLessThan(widths[0], widths[1])
+        XCTAssertLessThan(widths[2], widths[0])
+    }
+
+    func testFallbackWidthDoesNotShrinkWhenDockReachesTheScreenEdges() throws {
+        let frame = CGRect(x: 0, y: 0, width: 1470, height: 956)
+        let widths = try [80.0, 90.0].map { height in
+            let display = DisplayGeometry(
+                frame: frame,
+                visibleFrame: CGRect(x: 0, y: height, width: frame.width, height: 800)
+            )
+            return try XCTUnwrap(display.bottomDockBounds(itemCount: 26)).width
+        }
+
+        XCTAssertGreaterThanOrEqual(widths[1], widths[0])
+    }
+
+    func testFallbackMatchesMeasuredDockWidthsAtTwoSizes() throws {
+        let frame = CGRect(x: 0, y: 0, width: 1470, height: 956)
+
+        for (height, width) in [(43.0, 559.0), (63.0, 991.0)] {
+            let display = DisplayGeometry(
+                frame: frame,
+                visibleFrame: CGRect(x: 0, y: height, width: frame.width, height: 800)
+            )
+            let dock = try XCTUnwrap(display.bottomDockBounds(itemCount: 21))
+
+            XCTAssertEqual(dock.midX, frame.midX)
+            XCTAssertEqual(dock.width, width, accuracy: 1)
+            XCTAssertEqual(dock.height, height)
+        }
     }
 
     func testObservedDockUsesLocalPointsAndRejectsFullScreenLayers() throws {
@@ -57,7 +102,7 @@ final class DockGeometryTests: XCTestCase {
     func testHiddenOrSideDockDoesNotInventABottomShelf() {
         let frame = CGRect(x: 0, y: 0, width: 1200, height: 800)
         let display = DisplayGeometry(frame: frame, visibleFrame: CGRect(x: 70, y: 0, width: 1130, height: 775))
-        XCTAssertNil(display.bottomDockBounds(itemCount: 16, preferredTileSize: 55))
+        XCTAssertNil(display.bottomDockBounds(itemCount: 16))
         XCTAssertNil(display.localBottomDockBounds(observed: CGRect(x: 0, y: 100, width: 70, height: 530)))
         XCTAssertNil(display.localBottomDockBounds(observed: CGRect(x: 300, y: -50, width: 600, height: 58)))
     }
