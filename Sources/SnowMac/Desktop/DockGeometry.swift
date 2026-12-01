@@ -52,7 +52,11 @@ final class DockGeometryProvider {
                 return dock
             }
         }
-        return currentDisplay.bottomDockBounds(itemCount: snapshot.itemCount)
+        let configuredTileSize = preferences?.double(forKey: "tilesize") ?? 0
+        return currentDisplay.bottomDockBounds(
+            itemCount: snapshot.itemCount,
+            preferredTileSize: configuredTileSize > 0 ? CGFloat(configuredTileSize) : nil
+        )
     }
 
     private func readSnapshot() -> Snapshot {

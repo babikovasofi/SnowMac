@@ -17,6 +17,22 @@ final class DockGeometryTests: XCTestCase {
         XCTAssertGreaterThan(bounds.minX, 0)
     }
 
+    func testLiveDockWidthDoesNotTreatExtraTopReservationAsIconSize() throws {
+        let frame = CGRect(x: 0, y: 0, width: 1470, height: 956)
+        let widths = try [(59.0, 39.0), (75.0, 49.0), (59.0, 49.0)].map { reserved, preference in
+            let display = DisplayGeometry(
+                frame: frame, visibleFrame: CGRect(x: 0, y: reserved, width: frame.width, height: 800)
+            )
+            return try XCTUnwrap(display.bottomDockBounds(
+                itemCount: 20, preferredTileSize: preference
+            )).width
+        }
+
+        XCTAssertEqual(widths[0], 863.4, accuracy: 0.1)
+        XCTAssertEqual(widths[1], 1069.4, accuracy: 0.1)
+        XCTAssertEqual(widths[2], widths[0])
+    }
+
     func testFallbackWidthFollowsLiveDockHeight() throws {
         let frame = CGRect(x: 0, y: 0, width: 1470, height: 956)
         let widths = try [43.0, 63.0, 35.0].map { height in
