@@ -217,16 +217,11 @@ final class DisplayGeometryTests: XCTestCase {
         XCTAssertFalse(bodyWindow.isVisible)
     }
 
-    func testWindowCoveringTheDockHidesItsSnowCap() {
-        let dock = CGRect(x: 0, y: 0, width: 1_000, height: 76)
-        let covering = window(1, CGRect(x: 0, y: 0, width: 1_000, height: 800))
-        let above = window(2, CGRect(x: 0, y: 100, width: 1_000, height: 600))
-        let sliver = window(3, CGRect(x: 0, y: 75, width: 1_000, height: 600))
-        let floating = window(4, CGRect(x: 0, y: 0, width: 1_000, height: 800), isSupport: false)
-        XCTAssertTrue(OverlayCoordinator.windowCoversDock([covering], dock: dock))
-        XCTAssertFalse(OverlayCoordinator.windowCoversDock([above], dock: dock))
-        XCTAssertFalse(OverlayCoordinator.windowCoversDock([sliver], dock: dock))
-        XCTAssertFalse(OverlayCoordinator.windowCoversDock([floating], dock: dock))
+    func testDockSnowCompositesBehindWindowsAndDock() {
+        let snowLevel = DisplaySnow.dockSnowLevel.rawValue
+        XCTAssertLessThan(snowLevel, NSWindow.Level.normal.rawValue)
+        XCTAssertLessThan(snowLevel, Int(CGWindowLevelForKey(.dockWindow)))
+        XCTAssertGreaterThan(snowLevel, Int(CGWindowLevelForKey(.desktopIconWindow)))
     }
 
     @MainActor

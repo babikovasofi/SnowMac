@@ -173,14 +173,6 @@ final class OverlayCoordinator: NSObject, ObservableObject {
         return true
     }
 
-    nonisolated static func windowCoversDock(_ windows: [DesktopWindow], dock: CGRect) -> Bool {
-        windows.contains { window in
-            guard window.isSupport else { return false }
-            let overlap = window.frame.intersection(dock)
-            return !overlap.isNull && overlap.width > 0 && overlap.height > 2
-        }
-    }
-
     nonisolated static func hasVisibleWindow(owner: Int32, windows: [DesktopWindow], frames: [CGRect]) -> Bool {
         windows.contains { window in
             guard window.identity.owner == owner, window.isSupport else { return false }
@@ -315,16 +307,10 @@ final class OverlayCoordinator: NSObject, ObservableObject {
             }
             display.dockBounds = dockGeometry.bottomBounds(for: display.geometry, primaryFrame: primary)
             if let dock = display.dockBounds {
-                let screenDock = CGRect(x: display.geometry.frame.minX + dock.minX,
-                                        y: display.geometry.frame.minY + dock.minY,
-                                        width: dock.width, height: dock.height)
-                display.dockCovered = Self.windowCoversDock(windows, dock: screenDock)
                 // The rounded shoulders do not support a horizontal snow layer.
                 let topEdge = dock.insetBy(dx: min(dock.height * 0.22, dock.width * 0.1), dy: 0)
                 supports.append(SnowSupport(id: "dock", minX: topEdge.minX, maxX: topEdge.maxX,
                                             y: dock.maxY, velocityX: 0))
-            } else {
-                display.dockCovered = false
             }
             display.world.update(size: frame.size, supports: supports)
         }

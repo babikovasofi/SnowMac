@@ -5,7 +5,6 @@ import SwiftUI
 final class DisplaySnow {
     var geometry: DisplayGeometry
     var world: SnowWorld
-    var dockCovered = false
     private let falling: PassiveSnowPanel
     private let settled: PassiveSnowPanel
     private let dockSnow: PassiveSnowPanel
@@ -35,6 +34,8 @@ final class DisplaySnow {
         rawValue: NSWindow.Level.normal.rawValue - 1
     )
 
+    nonisolated static let dockSnowLevel = windowSnowLevel
+
     init(screen: NSScreen) {
         geometry = DisplayGeometry(frame: screen.frame, visibleFrame: screen.visibleFrame)
         let world = SnowWorld(size: screen.frame.size)
@@ -46,8 +47,8 @@ final class DisplaySnow {
         falling = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: desktopLevel))
         settled = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 2))
         let dockLevel = Int(CGWindowLevelForKey(.dockWindow))
-        // Cap stays behind the Dock icons, the plow crosses in front.
-        dockSnow = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: dockLevel - 1))
+        // WindowServer clips the cap behind each overlapping window.
+        dockSnow = PassiveSnowPanel(frame: screen.frame, level: Self.dockSnowLevel)
         plowSnow = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: dockLevel + 2))
         windowSnow = PassiveSnowPanel(frame: screen.frame, level: Self.windowSnowLevel)
         let empty = SnowFrame(size: screen.frame.size, flakes: [], drifts: [])
@@ -112,7 +113,7 @@ final class DisplaySnow {
             lastDockFrame = cap
             dockView.rootView = SnowView(frame: cap)
         }
-        setLayer(dockSnow, visible: dockBounds != nil && !dockCovered && !cap.drifts.isEmpty)
+        setLayer(dockSnow, visible: dockBounds != nil && !cap.drifts.isEmpty)
 
         let windowFrame = SnowFrame(size: frame.size, flakes: dislodgedFlakes,
                                     drifts: frame.drifts.filter { $0.id != nil && $0.id != "dock" })
