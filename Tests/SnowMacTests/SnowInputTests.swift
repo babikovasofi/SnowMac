@@ -38,7 +38,7 @@ final class SnowInputTests: XCTestCase {
         ])
         let rects = SnowInputRegions.make(from: frame, dockBounds: nil).map(\.rect)
         XCTAssertEqual(rects, [
-            CGRect(x: 55, y: 121, width: 5, height: 5),
+            CGRect(x: 55, y: 121, width: 5, height: 4),
             CGRect(x: 70, y: 121, width: 10, height: 6)
         ])
     }

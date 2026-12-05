@@ -96,13 +96,22 @@ struct StatusPanel: View {
     }
 
     private var gameplay: some View {
-        Button {
-            coordinator.startPlow()
-        } label: {
-            Label("Call snowplow", systemImage: "truck.box")
+        HStack {
+            Button {
+                coordinator.startPlow()
+            } label: {
+                Label("Call snowplow", systemImage: "truck.box")
+            }
+            .help("Send the plow across the snow.")
+            Button {
+                coordinator.setTool(.shovel)
+            } label: {
+                Label("Scatter snow", systemImage: coordinator.tool == .shovel ? "wind.circle.fill" : "wind")
+            }
+            .help("Click or drag on settled snow to scatter it. Turn off to roll snowballs.")
+            .accessibilityAddTraits(coordinator.tool == .shovel ? .isSelected : [])
         }
         .disabled(coordinator.isLocked || !coordinator.isDesktopActive)
-        .help("Unlock on the desktop to send the plow across the snow.")
     }
 
     private var sceneControls: some View {
@@ -197,7 +206,6 @@ struct StatusPanel: View {
             }
             Toggle("Snow on windows and Dock", isOn: $preferences.settings.snowOnSupports)
             Toggle("Run plow automatically", isOn: $preferences.settings.autoPlow)
-            Toggle("Plow clears Dock", isOn: $preferences.settings.clearsDock)
             Toggle("Plow all enabled displays", isOn: Binding(
                 get: { preferences.settings.plowAcrossDisplays ?? false },
                 set: { preferences.settings.plowAcrossDisplays = $0 }

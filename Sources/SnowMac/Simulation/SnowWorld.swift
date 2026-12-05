@@ -18,6 +18,7 @@ struct SnowWorld {
     private var flakes: [SnowFlake] = []
     private var time: CGFloat = 0
     private var accumulator: TimeInterval = 0
+    private var snowResumesAt: CGFloat = 0
     private var spawnCredit: CGFloat = 0
     private var randomState: UInt64
     let particleLimit: Int
@@ -73,7 +74,21 @@ struct SnowWorld {
     }
 
     mutating func drag(to point: CGPoint, elapsed: TimeInterval) {
-        if gameEnabled { game.drag(to: point, elapsed: elapsed, size: size) }
+        guard gameEnabled, let body = game.heldBody else { return }
+        let halfHeight = body.size.height / 2
+        let oldBottom = body.center.y - halfHeight
+        var target = point
+        var settlesOnSupport = false
+        for surface in supports where surface.support.id != "dock" {
+            guard let column = surface.column(at: point.x) else { continue }
+            let top = surface.support.y + surface.heights[column]
+            let canLand = oldBottom >= surface.support.y - 2 || point.y >= surface.support.y - 8
+            if canLand && target.y - halfHeight < top {
+                target.y = top + halfHeight
+                settlesOnSupport = oldBottom < top - 2
+            }
+        }
+        game.drag(to: target, elapsed: elapsed, size: size, settlesOnSupport: settlesOnSupport)
     }
 
     mutating func endDrag() {
@@ -144,6 +159,7 @@ struct SnowWorld {
                 return (index, top)
             }
         }
+        if game.dockBounds?.contains(point) == true { return nil }
         return rollTop(for: floor, at: point, requiresSnow: requiresSnow).map { (nil, $0) }
     }
 
@@ -206,12 +222,20 @@ struct SnowWorld {
     }
 
     mutating func shovel(at point: CGPoint, direction: CGFloat) {
-        guard gameEnabled, point.y.isFinite, point.y >= -8, point.y < groundHeight(at: point.x) + 42 else { return }
-        _ = floor.sweep(at: point.x, radius: 22, direction: direction)
+        guard gameEnabled, let hit = rollSurface(at: point) else { return }
+        let removed: CGFloat
+        if let index = hit.index {
+            removed = supports[index].sweep(at: point.x, radius: 16, direction: direction)
+        } else {
+            removed = floor.sweep(at: point.x, radius: 16, direction: direction)
+        }
+        guard removed > 0 else { return }
+        scatter(at: CGPoint(x: point.x, y: hit.top + 2), count: min(12, max(3, Int(removed))),
+                drift: direction * 24, spread: 75)
     }
 
-    mutating func startPlow(clearsDock: Bool = false) {
-        if gameEnabled { game.startPlow(clearsDock: clearsDock, width: size.width) }
+    mutating func startPlow() {
+        if gameEnabled { game.startPlow(width: size.width) }
     }
 
     private func groundHeight(at x: CGFloat) -> CGFloat {
@@ -219,7 +243,7 @@ struct SnowWorld {
         return floor.heights[column]
     }
 
-    mutating func update(size: CGSize, supports observedSupports: [SnowSupport]) {
+    mutating func update(size: CGSize, supports observedSupports: [SnowSupport], dockBounds: CGRect? = nil) {
         if self.size != size {
             self.size = size
             floor.reshape(to: Self.floorSupport(for: size))
@@ -238,31 +262,53 @@ struct SnowWorld {
                   }),
                   seen.insert(support.id).inserted else { return nil }
             var surface = old[support.id] ?? SnowSurface(support)
-            surface.reshape(to: support)
+            let narrowed = support.maxX - support.minX < surface.support.maxX - surface.support.minX - 1
+            let lowered = support.y < surface.support.y - 2
+                && (support.id == "dock" || (support.windowHeight ?? 0) < (surface.support.windowHeight ?? 0) - 2)
+            if narrowed || lowered {
+                shedTrimmedSnow(from: surface, to: support, lowered: lowered)
+            }
+            if narrowed {
+                surface.crop(to: support)
+            } else {
+                surface.reshape(to: support)
+            }
+            if lowered {
+                for column in surface.heights.indices { surface.heights[column] *= 0.68 }
+            }
             return surface
         }
         supports.sort {
             if $0.support.y == $1.support.y { return $0.support.id < $1.support.id }
             return $0.support.y > $1.support.y
         }
-        game.moveRestingBodies(from: old["dock"]?.support,
-                               to: supports.first { $0.support.id == "dock" }?.support)
+        let cap = supports.first { $0.support.id == "dock" }
+        game.dockBounds = dockBounds ?? cap.map {
+            CGRect(x: $0.support.minX, y: 0, width: $0.support.maxX - $0.support.minX, height: $0.support.y)
+        }
+        for surface in supports {
+            let previous = old[surface.support.id]
+            game.moveRestingBodies(from: previous?.support, to: surface.support, oldSurface: previous)
+        }
+        game.resolveDockOverlap()
     }
 
     mutating func advance(elapsed: TimeInterval, intensity: Double, locked: Bool, floorDepth: CGFloat = 40,
-                          wind: CGFloat = 0, snowOnSupports: Bool = true, toolsEnabled: Bool = true) {
+                          wind: CGFloat = 0, snowOnSupports: Bool = true, toolsEnabled: Bool = true,
+                          simulationStepsPerSecond: Double = 60) {
         let enablesGame = !locked && toolsEnabled
         if gameEnabled && !enablesGame { cancelInteraction() }
         gameEnabled = enablesGame
         guard elapsed.isFinite, elapsed > 0 else { return }
         let strength = intensity.isFinite ? CGFloat(min(1, max(0, intensity))) : 0
         if strength == 0 { spawnCredit = 0 }
-        accumulator += min(elapsed, Self.step * Double(Self.maximumSteps))
+        let simulationStep = locked ? 1 / min(60, max(20, simulationStepsPerSecond)) : Self.step
+        accumulator += min(elapsed, simulationStep * Double(Self.maximumSteps))
         var steps = 0
-        while accumulator + 1e-10 >= Self.step && steps < Self.maximumSteps {
-            simulate(dt: Self.step, intensity: strength, locked: locked, floorDepth: floorDepth,
+        while accumulator + 1e-10 >= simulationStep && steps < Self.maximumSteps {
+            simulate(dt: simulationStep, intensity: strength, locked: locked, floorDepth: floorDepth,
                      wind: wind.isFinite ? min(1, max(-1, wind)) : 0, snowOnSupports: snowOnSupports)
-            accumulator = max(0, accumulator - Self.step)
+            accumulator = max(0, accumulator - simulationStep)
             steps += 1
         }
     }
@@ -280,7 +326,7 @@ struct SnowWorld {
         if locked {
             floor.melt(dt: dt, rate: 0.16, downTo: min(2, floorLimit))
             for index in supports.indices {
-                let rate: CGFloat = supports[index].support.id == "dock" ? 0.16 : 0.26
+                let rate: CGFloat = supports[index].support.id == "dock" ? 0.16 : 0.06
                 supports[index].melt(dt: dt, rate: rate)
             }
         }
@@ -290,6 +336,7 @@ struct SnowWorld {
             for index in supports.indices { supports[index].melt(dt: dt, rate: 4, downTo: 0) }
         }
         if gameEnabled { advanceGame(dt: dt) }
+        guard time >= snowResumesAt else { return }
         let heightLimit: CGFloat = locked ? 6 : 24
         var survivors: [SnowFlake] = []
         survivors.reserveCapacity(flakes.count)
@@ -333,7 +380,7 @@ struct SnowWorld {
             for support in elevated {
                 guard let column = support.column(at: x) else { continue }
                 let top = support.support.y + support.heights[column]
-                if top <= previousBottom + 2 { height = max(height, top) }
+                if support.support.y <= previousBottom + 2 { height = max(height, top) }
             }
             return height
         }
@@ -341,19 +388,25 @@ struct SnowWorld {
             depositMound(at: point)
             scatter(at: point, count: 26, spread: 210)
         }
-        guard let plow = game.advancePlow(dt: dt, width: size.width, floor: terrain) else { return }
-        let removed = floor.sweep(at: plow.x, radius: 15, direction: -1)
-        game.addPlowLoad(removed)
-        if removed > 2 {
-            scatter(at: CGPoint(x: plow.x, y: terrain(plow.x) + 4), count: 4, drift: -60)
+        guard game.frame.plow != nil else { return }
+        guard let blade = game.advancePlow(dt: dt, width: size.width, floor: terrain) else {
+            floor.clear()
+            for index in supports.indices { supports[index].clear() }
+            flakes.removeAll(keepingCapacity: true)
+            spawnCredit = 0
+            snowResumesAt = time + 2
+            return
         }
-        if plow.clearsDock, let index = supports.firstIndex(where: { $0.support.id == "dock" }) {
-            _ = supports[index].sweep(at: plow.x, radius: 15, direction: -1)
+        let radius = 15 * SnowGame.plowScale
+        let removed = floor.sweep(at: blade, radius: radius, direction: -1, leavesPile: false)
+        game.addPlowLoad(removed)
+        for index in supports.indices {
+            _ = supports[index].sweep(at: blade, radius: radius, direction: -1, leavesPile: false)
         }
     }
 
     private mutating func depositMound(at point: CGPoint) {
-        guard point.x.isFinite, point.y.isFinite else { return }
+        guard time >= snowResumesAt, point.x.isFinite, point.y.isFinite else { return }
         var bestIndex: Int?
         var bestTop = -CGFloat.infinity
         for index in supports.indices {
@@ -376,6 +429,7 @@ struct SnowWorld {
     }
 
     private mutating func scatter(at point: CGPoint, count: Int, drift: CGFloat = 0, spread: CGFloat = 45) {
+        guard time >= snowResumesAt else { return }
         for _ in 0..<min(count, particleLimit - flakes.count) {
             let velocity = CGVector(dx: drift + random(in: -spread...spread), dy: random(in: 35...150))
             let radius = random(in: 0.8...2.3)
@@ -387,21 +441,48 @@ struct SnowWorld {
     private mutating func land(_ flake: SnowFlake, from previous: CGPoint, limit: CGFloat,
                                floorLimit: CGFloat, snowOnSupports: Bool) -> Bool {
         guard flake.position.y < previous.y else { return false }
+        let mayAccumulate = game.frame.plow.map { flake.position.x < $0.x } ?? true
+        let behindWindow = !flake.isDislodged && flake.phase < .pi / 2
+            && game.dockBounds.map { flake.position.x >= $0.minX && flake.position.x < $0.maxX } == true
         for index in supports.indices where snowOnSupports {
-            guard supports[index].support.id != flake.sourceSupportID else { continue }
+            let id = supports[index].support.id
+            guard id != flake.sourceSupportID, !behindWindow || id == "dock" else { continue }
             guard let column = supports[index].column(at: flake.position.x) else { continue }
             let top = supports[index].support.y + supports[index].heights[column]
             if previous.y >= top && flake.position.y <= top {
                 let isDock = supports[index].support.id == "dock"
-                supports[index].deposit(at: column, radius: flake.radius * (isDock ? 4 : 2),
-                                        limit: isDock ? min(9, limit + 2) : limit)
+                if mayAccumulate {
+                    supports[index].deposit(at: column, radius: flake.radius * (isDock ? 4 : 3),
+                                            limit: min(9, limit + 2))
+                    // Some snowfall passes behind windows and reaches the floor.
+                    if !isDock, !flake.isDislodged, let ground = floor.column(at: flake.position.x) {
+                        floor.deposit(at: ground, radius: flake.radius * 0.65, limit: floorLimit)
+                    }
+                }
                 return true
             }
         }
         guard let column = floor.column(at: flake.position.x),
               flake.position.y <= floor.heights[column] else { return false }
-        floor.deposit(at: column, radius: flake.radius * (3 + floorLimit / 10), limit: floorLimit)
+        if mayAccumulate {
+            floor.deposit(at: column, radius: flake.radius * (3 + floorLimit / 10), limit: floorLimit)
+        }
         return true
+    }
+
+    private mutating func shedTrimmedSnow(from surface: SnowSurface, to next: SnowSupport, lowered: Bool) {
+        guard time >= snowResumesAt else { return }
+        for index in surface.heights.indices where surface.heights[index] >= 0.5 {
+            guard let span = surface.exposedBounds(of: index), flakes.count < particleLimit else { continue }
+            let x = (span.lowerBound + span.upperBound) / 2
+            let trimmed = x < next.minX || x >= next.maxX
+            guard trimmed || (lowered && index.isMultiple(of: 3)) else { continue }
+            let direction: CGFloat = x < (next.minX + next.maxX) / 2 ? -1 : 1
+            let velocity = CGVector(dx: direction * random(in: 15...70), dy: random(in: -42 ... -14))
+            flakes.append(SnowFlake(position: CGPoint(x: x, y: surface.support.y + surface.heights[index]),
+                                    velocity: velocity, radius: random(in: 0.9...2.2),
+                                    phase: 0, sourceSupportID: next.id))
+        }
     }
 
     private mutating func shedFromMovingSupports(dt: CGFloat) {
@@ -420,9 +501,10 @@ struct SnowWorld {
                 }
                 let position = CGPoint(x: random(in: exposed.lowerBound...exposed.upperBound),
                                        y: support.y + existing + 1)
-                let horizontal = min(240, max(-240, support.velocityX * 0.52))
+                let spread = min(110, 14 + speed * 0.13)
+                let horizontal = min(190, max(-190, support.velocityX * 0.52))
                 let vertical = min(35, max(-90, support.velocityY * 0.32))
-                let velocity = CGVector(dx: horizontal + random(in: -19...19),
+                let velocity = CGVector(dx: horizontal + random(in: -spread...spread),
                                         dy: vertical + random(in: -35 ... -15))
                 let radius = random(in: 0.85...2.4)
                 let phase = random(in: 0...(2 * .pi))

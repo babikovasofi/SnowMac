@@ -51,6 +51,18 @@ struct SnowSurface {
         support = next
     }
 
+    mutating func crop(to next: SnowSupport) {
+        let old = self
+        support = next
+        let count = Self.columnCount(next)
+        let width = (next.maxX - next.minX) / CGFloat(count)
+        heights = (0..<count).map { index in
+            let x = next.minX + (CGFloat(index) + 0.5) * width
+            let column = Int(floor((x - old.support.minX) / old.columnWidth))
+            return old.heights.indices.contains(column) ? old.heights[column] : 0
+        }
+    }
+
     private static func resample(_ old: [CGFloat], to columns: Int) -> [CGFloat] {
         guard !old.isEmpty else { return Array(repeating: 0, count: max(1, columns)) }
         guard old.count != columns else { return old }
@@ -112,6 +124,10 @@ struct SnowSurface {
             removed += amount
         }
         return removed
+    }
+
+    mutating func clear() {
+        for index in heights.indices { heights[index] = 0 }
     }
 
     mutating func melt(dt: CGFloat, rate: CGFloat = 0.95, downTo minimum: CGFloat = 2) {

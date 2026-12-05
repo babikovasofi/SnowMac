@@ -40,9 +40,9 @@ struct SnowGame {
     private let brickFromLeft: Bool
     private(set) var bodies: [SnowBody] = []
     private var nextID = 0
+    var dockBounds: CGRect?
     private var dragID: Int?
     private var plowX: CGFloat?
-    private var clearsDock = false
     private var plowPoint: CGPoint?
     private var plowLoad: CGFloat = 0
 
@@ -61,7 +61,9 @@ struct SnowGame {
         guard canSpawn, point.x.isFinite, point.y.isFinite, width > 0 else { return }
         let center = CGPoint(x: clampX(point.x, width: width, radius: kind.size.width / 2),
                              y: max(point.y, kind.size.height / 2))
-        bodies.append(SnowBody(id: nextID, kind: kind, center: center))
+        var body = SnowBody(id: nextID, kind: kind, center: center)
+        body.center = dockContact(for: body, toward: center)
+        bodies.append(body)
         nextID += 1
     }
 
@@ -102,16 +104,17 @@ struct SnowGame {
         bodies[index].center.y = bottom + next / 2
     }
 
-    mutating func drag(to point: CGPoint, elapsed: TimeInterval, size: CGSize) {
+    mutating func drag(to point: CGPoint, elapsed: TimeInterval, size: CGSize, settlesOnSupport: Bool = false) {
         guard let index = bodies.firstIndex(where: { $0.id == dragID }),
               point.x.isFinite, point.y.isFinite, elapsed.isFinite else { return }
         let body = bodies[index]
-        let center = CGPoint(
+        let target = CGPoint(
             x: clampX(point.x, width: size.width, radius: body.size.width / 2),
             y: min(size.height, max(body.size.height / 2, point.y))
         )
+        let center = dockContact(for: body, toward: target)
         let dt = max(1.0 / 120, min(elapsed, 0.20))
-        bodies[index].velocity = CGVector(
+        bodies[index].velocity = settlesOnSupport ? .zero : CGVector(
             dx: min(950, max(-950, (center.x - body.center.x) / dt)),
             dy: min(950, max(-950, (center.y - body.center.y) / dt))
         )
@@ -122,7 +125,14 @@ struct SnowGame {
         if let index = bodies.firstIndex(where: { $0.id == dragID }) {
             let velocity = bodies[index].velocity
             let speed = hypot(velocity.dx, velocity.dy)
-            if speed < 60 { bodies[index].velocity = .zero }
+            if speed < 60 {
+                bodies[index].velocity = .zero
+            } else if bodies[index].kind == .ball {
+                bodies[index].velocity = CGVector(
+                    dx: min(560, max(-560, velocity.dx)),
+                    dy: min(195, velocity.dy)
+                )
+            }
             bodies[index].wasThrown = bodies[index].kind == .snowman && speed >= 60
         }
         dragID = nil
@@ -139,7 +149,44 @@ struct SnowGame {
         plowLoad = 0
     }
 
-    mutating func moveRestingBodies(from old: SnowSupport?, to new: SnowSupport?) {
+    private func dockContact(for body: SnowBody, toward target: CGPoint) -> CGPoint {
+        guard let dock = dockBounds else { return target }
+        let left = dock.minX - body.size.width / 2
+        let right = dock.maxX + body.size.width / 2
+        let top = dock.maxY + body.size.height / 2
+        let from = body.center
+        guard target.y < top else { return target }
+        if from.x <= left && target.x > left {
+            let entry = (left - from.x) / (target.x - from.x)
+            if from.y + entry * (target.y - from.y) < top {
+                return CGPoint(x: left, y: target.y)
+            }
+        } else if from.x >= right && target.x < right {
+            let entry = (right - from.x) / (target.x - from.x)
+            if from.y + entry * (target.y - from.y) < top {
+                return CGPoint(x: right, y: target.y)
+            }
+        }
+        if target.x > left && target.x < right {
+            return CGPoint(x: target.x, y: top)
+        }
+        return target
+    }
+
+    mutating func resolveDockOverlap() {
+        guard dockBounds != nil else { return }
+        for index in bodies.indices {
+            let body = bodies[index]
+            let center = dockContact(for: body, toward: body.center)
+            if center.y > body.center.y {
+                bodies[index].center = center
+                bodies[index].velocity.dy = max(0, body.velocity.dy)
+            }
+        }
+    }
+
+    mutating func moveRestingBodies(from old: SnowSupport?, to new: SnowSupport?,
+                                    oldSurface: SnowSurface? = nil) {
         guard let old, let new else { return }
         guard abs(old.y - new.y) > 0.5 || old.minX != new.minX || old.maxX != new.maxX else { return }
         let delta = new.y - old.y
@@ -149,40 +196,49 @@ struct SnowGame {
             changed = false
             for index in bodies.indices where !moved.contains(bodies[index].id) {
                 let body = bodies[index]
-                guard hypot(body.velocity.dx, body.velocity.dy) < 20 else { continue }
+                guard body.id != dragID, hypot(body.velocity.dx, body.velocity.dy) < 20 else { continue }
                 let bottom = body.center.y - body.size.height / 2
-                let directlyOnDock = body.center.x >= old.minX && body.center.x <= old.maxX
-                    && abs(bottom - old.y) <= 4
+                let snowHeight = oldSurface.flatMap { surface in
+                    surface.column(at: body.center.x).map { surface.heights[$0] }
+                } ?? 0
+                let directlyOnSupport = old.visibleRanges.contains { $0.contains(body.center.x) }
+                    && abs(bottom - old.y - snowHeight) <= 4
                 let support = bodies.first { support in
                     moved.contains(support.id)
                         && abs(support.center.x - body.center.x)
                             < (support.size.width + body.size.width) / 2
                         && abs(support.center.y + support.size.height / 2 - delta - bottom) <= 4
                 }
-                guard directlyOnDock || support != nil else { continue }
-                let nextBottom = directlyOnDock ? new.y : bottom + delta
+                guard directlyOnSupport || support != nil else { continue }
+                let nextBottom = bottom + delta
                 let radius = body.size.width / 2
-                let x = min(max(new.minX + radius, body.center.x), max(new.minX + radius, new.maxX - radius))
+                let horizontalShift = new.id == "dock" ? 0 : new.minX - old.minX
+                let x = min(max(new.minX + radius, body.center.x + horizontalShift), max(new.minX + radius, new.maxX - radius))
+                guard new.visibleRanges.contains(where: { $0.contains(x) }) else { continue }
                 bodies[index].center = CGPoint(x: x, y: nextBottom + body.size.height / 2)
                 bodies[index].velocity = .zero
+                if new.id != "dock", body.kind == .snowman, hypot(new.velocityX, new.velocityY) > 650 {
+                    bodies[index].velocity.dy = 110
+                }
                 moved.insert(body.id)
                 changed = true
             }
         }
     }
 
-    mutating func startPlow(clearsDock: Bool, width: CGFloat) {
-        let entrance = width + 38
+    static let plowScale: CGFloat = 1.65
+
+    mutating func startPlow(width: CGFloat) {
+        let entrance = width + 38 * Self.plowScale
         plowX = entrance
-        plowPoint = CGPoint(x: entrance, y: 12)
+        plowPoint = CGPoint(x: entrance, y: 18 * Self.plowScale)
         plowLoad = 0
-        self.clearsDock = clearsDock
     }
 
-    mutating func advancePlow(dt: CGFloat, width: CGFloat, floor: (CGFloat) -> CGFloat) -> (x: CGFloat, clearsDock: Bool)? {
+    mutating func advancePlow(dt: CGFloat, width: CGFloat, floor: (CGFloat) -> CGFloat) -> CGFloat? {
         guard let x = plowX else { return nil }
         let next = x - 150 * dt
-        guard next > -48 else {
+        guard next > -48 * Self.plowScale else {
             plowX = nil
             plowPoint = nil
             plowLoad = 0
@@ -190,9 +246,9 @@ struct SnowGame {
         }
         plowX = next
         plowLoad = max(0, plowLoad - dt * 0.16)
-        let wheelX = min(max(0, next + 23), max(0, width - 1))
-        plowPoint = CGPoint(x: next, y: floor(wheelX) + 13)
-        return (next - 27, clearsDock)
+        let wheelX = min(max(0, next + 23 * Self.plowScale), max(0, width - 1))
+        plowPoint = CGPoint(x: next, y: floor(wheelX) + 18 * Self.plowScale)
+        return next - 27 * Self.plowScale
     }
 
     mutating func addPlowLoad(_ amount: CGFloat) {
@@ -210,8 +266,6 @@ struct SnowGame {
             case .impact(let point):
                 broken.insert(index)
                 debris.append(point)
-            case .escaped:
-                broken.insert(index)
             case .none:
                 break
             }
@@ -238,7 +292,6 @@ struct SnowGame {
     private enum MoveOutcome {
         case none
         case impact(CGPoint)
-        case escaped
     }
 
     private mutating func move(_ index: Int, dt: CGFloat, size: CGSize,
@@ -249,20 +302,22 @@ struct SnowGame {
         var velocity = body.velocity
         velocity.dy = max(-900, velocity.dy - 680 * dt)
         let requestedX = body.center.x + velocity.dx * dt
-        let nextX = clampX(requestedX, width: size.width, radius: body.size.width / 2)
-        if nextX != requestedX {
-            if body.kind == .ball && abs(velocity.dx) > 160 {
-                return .escaped
-            }
+        let screenX = clampX(requestedX, width: size.width, radius: body.size.width / 2)
+        if screenX != requestedX {
             velocity.dx = 0
         }
         let nextY = body.center.y + velocity.dy * dt
         if nextY > size.height { velocity.dy = min(0, velocity.dy) }
 
-        let terrain = surface(nextX, oldBottom)
+        let target = CGPoint(x: screenX, y: nextY)
+        let resolved = dockContact(for: body, toward: target)
+        let nextX = resolved.x
+        if nextX != screenX { velocity.dx = 0 }
+        var terrain = terrainHeight(for: body, x: nextX, bottom: oldBottom, surface: surface)
+        if resolved.y > nextY { terrain = max(terrain, resolved.y - radius) }
         let contact = highestSupport(for: body, x: nextX, oldBottom: oldBottom, terrain: terrain)
         let grounded = velocity.dy <= 0 && nextY - radius <= contact
-        let ballImpact = body.kind == .ball && (velocity.dy < -310 || abs(velocity.dx) > 530)
+        let ballImpact = body.kind == .ball && velocity.dy < -310
         let snowmanImpact = body.wasThrown && velocity.dy < -310
         if grounded && contact == terrain && (ballImpact || snowmanImpact) {
             return .impact(CGPoint(x: nextX, y: contact + 3))
@@ -271,10 +326,25 @@ struct SnowGame {
             bodies[index].wasThrown = false
             velocity.dy = 0
             velocity.dx *= max(0, 1 - 9 * dt)
+        } else if body.kind == .ball {
+            velocity.dx *= max(0, 1 - 2.8 * dt)
         }
         bodies[index].center = CGPoint(x: nextX, y: grounded ? contact + radius : min(size.height, nextY))
         bodies[index].velocity = velocity
         return .none
+    }
+
+    private func terrainHeight(for body: SnowBody, x: CGFloat, bottom: CGFloat,
+                               surface: (CGFloat, CGFloat) -> CGFloat) -> CGFloat {
+        let height = surface(x, bottom)
+        let radius = body.size.width / 2
+        guard let dock = dockBounds, bottom >= dock.maxY - 2,
+              x + radius > dock.minX, x - radius < dock.maxX else { return height }
+        return max(height, dock.maxY)
+    }
+
+    private func stackReach(_ first: SnowBody, _ second: SnowBody) -> CGFloat {
+        max(10, min(first.size.width, second.size.width) * 0.6)
     }
 
     private func highestSupport(for body: SnowBody, x: CGFloat, oldBottom: CGFloat, terrain: CGFloat) -> CGFloat {
@@ -282,7 +352,7 @@ struct SnowGame {
         for support in bodies where support.id != body.id && support.id != dragID {
             let top = support.center.y + support.size.height / 2
             let horizontalReach = body.kind == .ball && support.kind == .ball
-                ? max(10, min(body.size.width, support.size.width) * 0.6)
+                ? stackReach(body, support)
                 : (body.size.width + support.size.width) / 2 - 3
             if top <= oldBottom + 2 && abs(support.center.x - x) < horizontalReach {
                 height = max(height, top)
@@ -306,8 +376,8 @@ struct SnowGame {
         let remaining = horizontalOverlap - abs(firstX - firstBody.center.x)
         let secondX = clampX(secondBody.center.x - direction * remaining, width: width,
                              radius: secondBody.size.width / 2)
-        bodies[first].center.x = firstX
-        bodies[second].center.x = secondX
+        bodies[first].center = dockContact(for: firstBody, toward: CGPoint(x: firstX, y: firstBody.center.y))
+        bodies[second].center = dockContact(for: secondBody, toward: CGPoint(x: secondX, y: secondBody.center.y))
         if (firstBody.velocity.dx - secondBody.velocity.dx) * direction < 0 {
             bodies[first].velocity.dx = secondBody.velocity.dx * 0.5
             bodies[second].velocity.dx = firstBody.velocity.dx * 0.5
@@ -348,7 +418,7 @@ struct SnowGame {
 
         for lower in balls {
             let bottom = lower.center.y - lower.size.height / 2
-            let support = surface(lower.center.x, bottom)
+            let support = terrainHeight(for: lower, x: lower.center.x, bottom: bottom, surface: surface)
             guard bottom <= support + 2 else { continue }
             guard let middle = ballAbove(lower, among: balls),
                   let upper = ballAbove(middle, among: balls) else { continue }
@@ -362,7 +432,7 @@ struct SnowGame {
 
     private func ballAbove(_ lower: SnowBody, among balls: [SnowBody]) -> SnowBody? {
         balls.first {
-            abs($0.center.x - lower.center.x) < 14 &&
+            abs($0.center.x - lower.center.x) < stackReach(lower, $0) &&
                 abs($0.center.y - lower.center.y - (lower.size.height + $0.size.height) / 2) < 6
         }
     }

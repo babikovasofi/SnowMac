@@ -82,7 +82,7 @@ struct SnowBodyArt: View {
 func drawSnowplow(in canvas: GraphicsContext, at center: CGPoint, snowLoad: CGFloat) {
     var context = canvas
     context.translateBy(x: center.x, y: center.y)
-    context.scaleBy(x: -1, y: 1)
+    context.scaleBy(x: -SnowGame.plowScale, y: SnowGame.plowScale)
     let left: CGFloat = -28
     let top: CGFloat = -13
     let pileHeight = min(1, max(0, snowLoad)) * 29
@@ -100,10 +100,20 @@ func drawSnowplow(in canvas: GraphicsContext, at center: CGPoint, snowLoad: CGFl
                        cornerRadius: 5)
     chassis.addRoundedRect(in: CGRect(x: left + 8, y: top, width: 23, height: 19),
                            cornerSize: CGSize(width: 5, height: 5))
-    context.fill(chassis, with: .color(Color(red: 0.19, green: 0.45, blue: 0.59)))
+    context.fill(chassis, with: .linearGradient(
+        Gradient(colors: [Color(red: 0.31, green: 0.67, blue: 0.81), Color(red: 0.10, green: 0.28, blue: 0.43)]),
+        startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: top + 27)
+    ))
+    let bumper = Path(roundedRect: CGRect(x: left + 1, y: top + 20, width: 47, height: 4), cornerRadius: 2)
+    context.fill(bumper, with: .color(Color(red: 0.12, green: 0.21, blue: 0.29)))
     let window = Path(roundedRect: CGRect(x: left + 13, y: top + 3, width: 13, height: 10),
                       cornerRadius: 2)
     context.fill(window, with: .color(Color(red: 0.82, green: 0.94, blue: 0.98)))
+    for row in 0..<3 {
+        let vent = Path(roundedRect: CGRect(x: left + 31, y: top + 14 + CGFloat(row) * 2,
+                                            width: 9, height: 1), cornerRadius: 0.5)
+        context.fill(vent, with: .color(.black.opacity(0.45)))
+    }
     let beacon = Path(roundedRect: CGRect(x: left + 17, y: top - 3, width: 7, height: 4),
                       cornerRadius: 2)
     context.fill(beacon, with: .color(.orange))
@@ -113,6 +123,7 @@ func drawSnowplow(in canvas: GraphicsContext, at center: CGPoint, snowLoad: CGFl
         let wheel = Path(ellipseIn: CGRect(x: left + offset, y: top + 20, width: 11, height: 11))
         let hub = Path(ellipseIn: CGRect(x: left + offset + 3, y: top + 23, width: 5, height: 5))
         context.fill(wheel, with: .color(Color(red: 0.14, green: 0.21, blue: 0.27)))
+        context.stroke(wheel, with: .color(.white.opacity(0.35)), style: StrokeStyle(lineWidth: 0.7, dash: [1, 1]))
         context.fill(hub, with: .color(.white.opacity(0.75)))
     }
     var blade = Path()
@@ -122,5 +133,12 @@ func drawSnowplow(in canvas: GraphicsContext, at center: CGPoint, snowLoad: CGFl
                       control: CGPoint(x: left + 56, y: top + 24))
     blade.addLine(to: CGPoint(x: left + 44, y: top + 30))
     blade.closeSubpath()
-    context.fill(blade, with: .color(Color(red: 0.87, green: 0.66, blue: 0.29)))
+    context.fill(blade, with: .linearGradient(
+        Gradient(colors: [Color(red: 1, green: 0.79, blue: 0.29), Color(red: 0.68, green: 0.35, blue: 0.10)]),
+        startPoint: CGPoint(x: 0, y: top + 15), endPoint: CGPoint(x: 0, y: top + 30)
+    ))
+    var bladeEdge = Path()
+    bladeEdge.move(to: CGPoint(x: left + 44, y: top + 29))
+    bladeEdge.addLine(to: CGPoint(x: left + 60, y: top + 29))
+    context.stroke(bladeEdge, with: .color(.white.opacity(0.68)), lineWidth: 1)
 }

@@ -22,7 +22,7 @@ final class DockGeometryProvider {
         !autohide || reservedBottom >= 8
     }
 
-    func bottomBounds(for display: DisplayGeometry, primaryFrame: CGRect) -> CGRect? {
+    func bottomBounds(for display: DisplayGeometry, primaryFrame: CGRect, minimumRefreshInterval: TimeInterval = 0.35) -> CGRect? {
         if let orientation = preferences?.string(forKey: "orientation"), orientation != "bottom" {
             return nil
         }
@@ -35,7 +35,7 @@ final class DockGeometryProvider {
             return nil
         }
         let now = ProcessInfo.processInfo.systemUptime
-        if now - lastRead >= 0.35 {
+        if now - lastRead >= minimumRefreshInterval {
             snapshot = readSnapshot()
             lastRead = now
         }
@@ -68,11 +68,12 @@ final class DockGeometryProvider {
         let others = preferences?.array(forKey: "persistent-others") ?? []
         let recents = (preferences?.object(forKey: "show-recents") as? Bool ?? true)
             ? (preferences?.array(forKey: "recent-apps") as? [[String: Any]] ?? []) : []
-        let known = Set((pinned + recents).compactMap(Self.tileBundleIdentifier)).union(["com.apple.finder"])
         let regular = applications.filter { $0.activationPolicy == .regular && !$0.isTerminated }
-        let unpinnedApps = regular.filter { app in
-            app.bundleIdentifier.map { !known.contains($0) } ?? false
-        }.count
+        let appCount = Self.estimatedAppCount(
+            pinned: pinned.map(Self.tileBundleIdentifier),
+            recent: recents.map(Self.tileBundleIdentifier),
+            running: regular.compactMap(\.bundleIdentifier)
+        )
 
         let dockLevel = Int(CGWindowLevelForKey(.dockWindow))
         let dockWindows = windows.compactMap { window -> CGRect? in
@@ -85,11 +86,27 @@ final class DockGeometryProvider {
             return Self.bounds(of: window)
         }
         let owners = Set(regular.filter { !$0.isHidden }.map(\.processIdentifier))
-        let minimized = Self.minimizedWindowCount(owners: owners)
+        let minimizesIntoApp = preferences?.bool(forKey: "minimize-to-application") == true
+        let minimized = minimizesIntoApp ? 0 : Self.minimizedWindowCount(owners: owners)
         return Snapshot(windowBounds: dockWindows,
                         iconListBounds: iconList.map { [$0] } ?? [],
-                        itemCount: 2 + pinned.count + others.count + min(3, recents.count)
-                            + unpinnedApps + minimized)
+                        itemCount: 1 + appCount + others.count + minimized)
+    }
+
+    nonisolated static func estimatedAppCount(
+        pinned: [String?], recent: [String?], running: [String]
+    ) -> Int {
+        let finder = "com.apple.finder"
+        var visible = Set(pinned.compactMap { $0 }).union([finder])
+        var recentCount = 0
+        for identifier in recent {
+            guard recentCount < 3 else { break }
+            if let identifier, !visible.insert(identifier).inserted { continue }
+            recentCount += 1
+        }
+        let finderCount = pinned.contains(finder) ? 0 : 1
+        let unpinned = Set(running).subtracting(visible).count
+        return finderCount + pinned.count + recentCount + unpinned
     }
 
     private static func tileBundleIdentifier(_ tile: [String: Any]) -> String? {

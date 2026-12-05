@@ -63,6 +63,16 @@ final class DisplayGeometryTests: XCTestCase {
         XCTAssertTrue(DesktopSupports.surfaces(for: [foreground], on: display).isEmpty)
     }
 
+    func testScreenSizedSystemBackdropDoesNotEraseWindowSnowSupport() {
+        let frame = CGRect(x: 0, y: 0, width: 1280, height: 832)
+        let display = DisplayGeometry(frame: frame, visibleFrame: frame)
+        let backdrop = window(1, frame, isSupport: false)
+        let app = window(2, CGRect(x: 436, y: 79, width: 430, height: 724))
+        let surfaces = DesktopSupports.surfaces(for: [backdrop, app], on: display)
+
+        XCTAssertEqual(surfaces.first?.visibleRanges, [436..<866])
+    }
+
     func testSystemRegionIsExcludedFromSupports() {
         let frame = CGRect(x: 0, y: 0, width: 650, height: 450)
         let visible = CGRect(x: 55, y: 0, width: 595, height: 424)
@@ -119,6 +129,49 @@ final class DisplayGeometryTests: XCTestCase {
         XCTAssertLessThan(dock.maxX, screen.width)
         let hidden = DisplayGeometry(frame: screen, visibleFrame: screen)
         XCTAssertNil(hidden.bottomDockBounds(itemCount: 8))
+    }
+
+    @MainActor
+    func testSnowStartsActiveWhenSnowMacIsTheFirstFrontmostApp() {
+        let coordinator = OverlayCoordinator()
+        XCTAssertTrue(OverlayCoordinator.showsDesktopSnow(
+            bundleIdentifier: "app.snowmac.SnowMac", snowMacIdentifier: "app.snowmac.SnowMac",
+            previouslyVisible: coordinator.isDesktopActive
+        ))
+    }
+
+    func testSleepRemainsSuspendedUntilBothSourcesWake() {
+        for systemWakesFirst in [true, false] {
+            var sleep = SnowSleepState()
+            XCTAssertFalse(sleep.isSuspended)
+            sleep.screensSleeping = true
+            XCTAssertTrue(sleep.isSuspended)
+            sleep.systemSleeping = true
+            if systemWakesFirst {
+                sleep.systemSleeping = false
+            } else {
+                sleep.screensSleeping = false
+            }
+            XCTAssertTrue(sleep.isSuspended)
+            sleep.systemSleeping = false
+            sleep.screensSleeping = false
+            XCTAssertFalse(sleep.isSuspended)
+        }
+    }
+
+    func testCadenceReducesBackgroundWorkAndKeepsInteractivePhysics() {
+        let normal = SnowCadence.select(locked: true, visible: true, economy: false, thermal: .nominal)
+        let battery = SnowCadence.select(locked: true, visible: true, economy: true, thermal: .nominal)
+        let hot = SnowCadence.select(locked: true, visible: true, economy: false, thermal: .serious)
+        let hidden = SnowCadence.select(locked: false, visible: false, economy: false, thermal: .nominal)
+        let game = SnowCadence.select(locked: false, visible: true, economy: true, thermal: .serious)
+        XCTAssertLessThan(hot.framesPerSecond, battery.framesPerSecond)
+        XCTAssertLessThan(battery.geometrySamplesPerSecond, normal.geometrySamplesPerSecond)
+        XCTAssertLessThan(hot.simulationStepsPerSecond, normal.simulationStepsPerSecond)
+        XCTAssertLessThan(hot.snowfallScale, battery.snowfallScale)
+        XCTAssertEqual(hidden.geometrySamplesPerSecond, 2)
+        XCTAssertEqual(hidden.snowfallScale, 0)
+        XCTAssertEqual(game.simulationStepsPerSecond, 60)
     }
 
     func testSnowAppearsOnDesktopAndSnowMacKeepsThePreviousState() {
@@ -217,9 +270,27 @@ final class DisplayGeometryTests: XCTestCase {
         XCTAssertFalse(bodyWindow.isVisible)
     }
 
-    func testDockSnowCompositesBehindWindowsAndDock() {
+    func testWindowTopOutsideWorkAreaStillSupportsSnow() {
+        let display = DisplayGeometry(frame: CGRect(x: 0, y: 0, width: 1280, height: 832),
+                                      visibleFrame: CGRect(x: 0, y: 49, width: 1280, height: 705))
+        let app = window(1, CGRect(x: 436, y: 79, width: 430, height: 724))
+        let surfaces = DesktopSupports.surfaces(for: [app], on: display)
+        XCTAssertEqual(surfaces.first?.y, 803)
+        XCTAssertEqual(surfaces.first?.visibleRanges, [436..<866])
+    }
+
+    func testDockCapHidesForMaximizedWindowAndShowsForPartialOverlap() {
+        let display = DisplayGeometry(frame: CGRect(x: 0, y: 0, width: 1280, height: 832),
+                                      visibleFrame: CGRect(x: 0, y: 49, width: 1280, height: 705))
+        let maximized = window(1, display.visibleFrame.insetBy(dx: 1, dy: 1))
+        let partial = window(2, CGRect(x: 436, y: 0, width: 430, height: 803))
+        XCTAssertFalse(DesktopSupports.showsDockCap(for: [maximized], on: display))
+        XCTAssertTrue(DesktopSupports.showsDockCap(for: [partial], on: display))
+    }
+
+    func testDockSnowCompositesAboveAppWindowsAndBelowDockIcons() {
         let snowLevel = DisplaySnow.dockSnowLevel.rawValue
-        XCTAssertLessThan(snowLevel, NSWindow.Level.normal.rawValue)
+        XCTAssertGreaterThan(snowLevel, NSWindow.Level.normal.rawValue)
         XCTAssertLessThan(snowLevel, Int(CGWindowLevelForKey(.dockWindow)))
         XCTAssertGreaterThan(snowLevel, Int(CGWindowLevelForKey(.desktopIconWindow)))
     }

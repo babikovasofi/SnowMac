@@ -48,9 +48,13 @@ struct SnowView: View {
 
     private func draw(_ drift: SnowDrift, in context: GraphicsContext, height: CGFloat) {
         let baseline = height - drift.baseY
-        let heights = drift.heights.indices.map { index in
+        let heights: [CGFloat] = drift.heights.indices.map { index in
             let x = drift.firstColumnX + (CGFloat(index) + 0.5) * drift.columnWidth
-            return drift.heights[index] * driftScale(at: x, drift: drift)
+            let depth = drift.heights[index]
+            guard depth > 0 else { return 0 }
+            let previous = drift.heights[max(0, index - 1)]
+            let next = drift.heights[min(drift.heights.count - 1, index + 1)]
+            return (previous + 2 * depth + next) / 4 * driftScale(at: x, drift: drift)
         }
         var start: Int?
         for index in 0...drift.heights.count {
@@ -68,8 +72,10 @@ struct SnowView: View {
     }
 
     private func drawRun(_ columns: Range<Int>, drift: SnowDrift, heights: [CGFloat], baseline: CGFloat, context: GraphicsContext) {
-        let left = max(drift.left, drift.firstColumnX + CGFloat(columns.lowerBound) * drift.columnWidth)
-        let right = min(drift.right, drift.firstColumnX + CGFloat(columns.upperBound) * drift.columnWidth)
+        let inset = SnowInputRegions.windowEdgeInset(for: drift)
+        let left = max(drift.left + inset, drift.firstColumnX + CGFloat(columns.lowerBound) * drift.columnWidth)
+        let right = min(drift.right - inset, drift.firstColumnX + CGFloat(columns.upperBound) * drift.columnWidth)
+        guard left < right else { return }
         var outline = Path()
         outline.move(to: CGPoint(x: left, y: baseline))
         var previous = CGPoint(x: left, y: baseline)
@@ -83,13 +89,14 @@ struct SnowView: View {
                              control2: CGPoint(x: midpoint, y: peak.y))
             previous = peak
         }
-        outline.addQuadCurve(to: CGPoint(x: right, y: baseline),
-                             control: CGPoint(x: right, y: previous.y))
+        let midpoint = (previous.x + right) * 0.5
+        outline.addCurve(to: CGPoint(x: right, y: baseline),
+                         control1: CGPoint(x: midpoint, y: previous.y),
+                         control2: CGPoint(x: midpoint, y: baseline))
         outline.closeSubpath()
-        let isGround = drift.id == nil || drift.id == "dock"
         let snowColors = [
-            Color.white.opacity(isGround ? 0.96 : 0.67),
-            Color(red: 0.78, green: 0.88, blue: 0.97).opacity(isGround ? 0.84 : 0.45)
+            Color.white.opacity(0.96),
+            Color(red: 0.78, green: 0.88, blue: 0.97).opacity(0.84)
         ]
         context.fill(outline, with: .linearGradient(
             Gradient(colors: snowColors),

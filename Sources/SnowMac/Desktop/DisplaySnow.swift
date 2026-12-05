@@ -22,6 +22,7 @@ final class DisplaySnow {
     private let plowView: NSHostingView<SnowView>
     private var lastFallingFrame: SnowFrame?
     var dockBounds: CGRect?
+    var showsDockCap = false
     private var lastSettledFrame: SnowFrame?
     private var lastDockBounds: CGRect?
     private var lastPlow: CGPoint?
@@ -34,7 +35,9 @@ final class DisplaySnow {
         rawValue: NSWindow.Level.normal.rawValue - 1
     )
 
-    nonisolated static let dockSnowLevel = windowSnowLevel
+    nonisolated static let dockSnowLevel = NSWindow.Level(
+        rawValue: Int(CGWindowLevelForKey(.dockWindow)) - 1
+    )
 
     init(screen: NSScreen) {
         geometry = DisplayGeometry(frame: screen.frame, visibleFrame: screen.visibleFrame)
@@ -47,7 +50,7 @@ final class DisplaySnow {
         falling = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: desktopLevel))
         settled = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 2))
         let dockLevel = Int(CGWindowLevelForKey(.dockWindow))
-        // WindowServer clips the cap behind each overlapping window.
+        // Keep the cap with the Dock, above app windows and below Dock icons.
         dockSnow = PassiveSnowPanel(frame: screen.frame, level: Self.dockSnowLevel)
         plowSnow = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: dockLevel + 2))
         windowSnow = PassiveSnowPanel(frame: screen.frame, level: Self.windowSnowLevel)
@@ -113,7 +116,7 @@ final class DisplaySnow {
             lastDockFrame = cap
             dockView.rootView = SnowView(frame: cap)
         }
-        setLayer(dockSnow, visible: dockBounds != nil && !cap.drifts.isEmpty)
+        setLayer(dockSnow, visible: showsDockCap && dockBounds != nil && !cap.drifts.isEmpty)
 
         let windowFrame = SnowFrame(size: frame.size, flakes: dislodgedFlakes,
                                     drifts: frame.drifts.filter { $0.id != nil && $0.id != "dock" })

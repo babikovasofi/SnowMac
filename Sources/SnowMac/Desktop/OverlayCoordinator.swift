@@ -1,4 +1,6 @@
 import AppKit
+import IOKit.ps
+import OSLog
 import SwiftUI
 
 enum DisplaySelection: String { case all, primary }
@@ -14,7 +16,6 @@ final class OverlayCoordinator: NSObject, ObservableObject {
     @Published var autoPlow = false {
         didSet { autoPlowTime = 0 }
     }
-    @Published var clearsDock = false
     var plowAcrossDisplays = false
     @Published var displaySelection: DisplaySelection = .all {
         didSet {
@@ -36,8 +37,17 @@ final class OverlayCoordinator: NSObject, ObservableObject {
     private var motion = WindowMotion()
     private var lastFrameTime: TimeInterval?
     private var lastSampleTime: TimeInterval?
-    private var isSleeping = false
-    @Published private(set) var isDesktopActive = false
+    private var sleepState = SnowSleepState()
+    private var isSleeping: Bool { sleepState.isSuspended }
+    private var isSceneVisible = true
+    private var spaceSettlesAt = -TimeInterval.infinity
+    private var isThermallyPaused = false
+    private var onBattery = false
+    private var lastPowerSample = -TimeInterval.infinity
+    private var timerInterval: TimeInterval?
+    private let lifecycleLog = Logger(subsystem: "app.snowmac.SnowMac", category: "Sleep")
+    // SnowMac can be frontmost at launch, before any other app supplies an activation event.
+    @Published private(set) var isDesktopActive = true
 
     func start() {
         NotificationCenter.default.addObserver(
@@ -72,6 +82,11 @@ final class OverlayCoordinator: NSObject, ObservableObject {
             object: nil
         )
 
+        workspace.addObserver(self, selector: #selector(systemWillSleep),
+                              name: NSWorkspace.willSleepNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(systemDidWake),
+                              name: NSWorkspace.didWakeNotification, object: nil)
+        updatePowerSource(now: ProcessInfo.processInfo.systemUptime)
         rebuildDisplays()
         frontmostApplicationChanged()
         if timer == nil { armTimer() }
@@ -80,6 +95,7 @@ final class OverlayCoordinator: NSObject, ObservableObject {
     func stop() {
         timer?.invalidate()
         timer = nil
+        timerInterval = nil
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         closeWindows()
@@ -121,7 +137,7 @@ final class OverlayCoordinator: NSObject, ObservableObject {
     func startPlow() {
         guard !isLocked else { return }
         let targets = plowAcrossDisplays ? displays.filter(\.isVisible) : activeDisplay.map { [$0] } ?? []
-        for display in targets { display.world.startPlow(clearsDock: clearsDock) }
+        for display in targets { display.world.startPlow() }
     }
 
     func setTool(_ tool: DesktopSnowTool) {
@@ -146,7 +162,7 @@ final class OverlayCoordinator: NSObject, ObservableObject {
     }
 
     @objc private func frontmostApplicationChanged() {
-        let identifier = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        guard let identifier = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return }
         let next = Self.showsDesktopSnow(
             bundleIdentifier: identifier,
             snowMacIdentifier: Bundle.main.bundleIdentifier,
@@ -184,6 +200,8 @@ final class OverlayCoordinator: NSObject, ObservableObject {
     }
 
     @objc private func spaceChanged() {
+        spaceSettlesAt = ProcessInfo.processInfo.systemUptime + 0.4
+        for display in displays { display.setVisible(false) }
         cancelPlay()
         resetMotion()
         dockGeometry.invalidate()
@@ -193,35 +211,75 @@ final class OverlayCoordinator: NSObject, ObservableObject {
     }
 
     @objc private func displaySlept() {
-        isSleeping = true
-        armTimer()
-        resetMotion()
-        for display in displays {
-            display.setVisible(false)
-        }
-        cancelPlay()
+        let wasSuspended = isSleeping
+        sleepState.screensSleeping = true
+        reconcileSleep(wasSuspended: wasSuspended)
     }
 
     @objc private func displayWoke() {
-        isSleeping = false
-        let currentGeometry = NSScreen.screens.map {
-            DisplayGeometry(frame: $0.frame, visibleFrame: $0.visibleFrame)
+        let wasSuspended = isSleeping
+        sleepState.screensSleeping = false
+        reconcileSleep(wasSuspended: wasSuspended)
+    }
+
+    @objc private func systemWillSleep() {
+        let wasSuspended = isSleeping
+        sleepState.systemSleeping = true
+        reconcileSleep(wasSuspended: wasSuspended)
+    }
+
+    @objc private func systemDidWake() {
+        let wasSuspended = isSleeping
+        sleepState.systemSleeping = false
+        reconcileSleep(wasSuspended: wasSuspended)
+    }
+
+    private func reconcileSleep(wasSuspended: Bool) {
+        guard wasSuspended != isSleeping else { return }
+        resetMotion()
+        if isSleeping {
+            lifecycleLog.info("Snow simulation suspended")
+            armTimer()
+            for display in displays { display.setVisible(false) }
+            cancelPlay()
+            return
         }
-        if currentGeometry != displays.map(\.geometry) {
+
+        lifecycleLog.info("Snow simulation resumed")
+        let screens = NSScreen.screens
+        if screens.map({ $0.frame }) != displays.map({ $0.geometry.frame }) {
             rebuildDisplays()
-        } else {
-            resetMotion()
         }
+        isSceneVisible = !isThermallyPaused
+        dockGeometry.invalidate()
+        updatePowerSource(now: ProcessInfo.processInfo.systemUptime)
+        frontmostApplicationChanged()
         armTimer()
     }
 
+    private var cadence: SnowCadence {
+        let process = ProcessInfo.processInfo
+        return SnowCadence.select(locked: isLocked, visible: isSceneVisible,
+                                  economy: onBattery || process.isLowPowerModeEnabled,
+                                  thermal: process.thermalState)
+    }
+
+    private func updatePowerSource(now: TimeInterval) {
+        lastPowerSample = now
+        guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let source = IOPSGetProvidingPowerSourceType(snapshot)?.takeUnretainedValue() else { return }
+        onBattery = source as String == kIOPSBatteryPowerValue
+    }
+
     private func armTimer() {
+        let interval = isSleeping ? nil : (isDesktopActive ? 1 / cadence.framesPerSecond : 0.25)
+        guard timerInterval != interval else { return }
         timer?.invalidate()
         timer = nil
-        guard !isSleeping else { return }
-        let interval = isDesktopActive ? 1.0 / (isLocked ? 30.0 : 60.0) : 0.25
+        timerInterval = interval
+        guard let interval else { return }
         let timer = Timer(timeInterval: interval, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
-        timer.tolerance = 0.002
+        timer.tolerance = min(0.03, interval * 0.1)
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }
@@ -246,10 +304,24 @@ final class OverlayCoordinator: NSObject, ObservableObject {
             return
         }
         let now = ProcessInfo.processInfo.systemUptime
-        let elapsed = lastFrameTime.map { now - $0 } ?? 0
-        lastFrameTime = now
+        guard now >= spaceSettlesAt else { return }
+        let criticallyHot = ProcessInfo.processInfo.thermalState == .critical
+        if criticallyHot != isThermallyPaused {
+            isThermallyPaused = criticallyHot
+            resetMotion()
+            isSceneVisible = !criticallyHot
+            if criticallyHot {
+                for display in displays { display.setVisible(false) }
+                cancelPlay()
+            }
+            armTimer()
+        }
+        guard !isThermallyPaused else { return }
+        if now - lastPowerSample >= 2 { updatePowerSource(now: now) }
+        let currentCadence = cadence
+        armTimer()
 
-        let sampleInterval = 1.0 / (isLocked ? 15.0 : 30.0)
+        let sampleInterval = 1 / currentCadence.geometrySamplesPerSecond
         if now - (lastSampleTime ?? -.infinity) >= sampleInterval - 0.002 {
             if NSWorkspace.shared.frontmostApplication?.bundleIdentifier != "com.apple.finder" {
                 frontmostApplicationChanged()
@@ -257,8 +329,18 @@ final class OverlayCoordinator: NSObject, ObservableObject {
             }
             sampleWindows(primary: primary.geometry.frame, now: now)
             lastSampleTime = now
+            let visible = displays.contains(where: \.isVisible)
+            if visible != isSceneVisible {
+                isSceneVisible = visible
+                lastFrameTime = nil
+                motion.reset()
+                armTimer()
+            }
         }
 
+        guard isSceneVisible else { return }
+        let elapsed = lastFrameTime.map { now - $0 } ?? 0
+        lastFrameTime = now
         if autoPlow && !isLocked {
             autoPlowTime += elapsed
             if autoPlowTime >= 45 {
@@ -267,10 +349,12 @@ final class OverlayCoordinator: NSObject, ObservableObject {
             }
         }
 
+        let renderingCadence = cadence
         for display in displays where display.isVisible {
-            display.world.advance(elapsed: elapsed, intensity: intensity, locked: isLocked,
+            display.world.advance(elapsed: elapsed, intensity: intensity * renderingCadence.snowfallScale, locked: isLocked,
                                   floorDepth: floorDepth, wind: wind, snowOnSupports: snowOnSupports,
-                                  toolsEnabled: !isLocked)
+                                  toolsEnabled: !isLocked,
+                                  simulationStepsPerSecond: renderingCadence.simulationStepsPerSecond)
             display.configureInteraction(locked: isLocked, tool: tool)
             display.render()
         }
@@ -289,7 +373,8 @@ final class OverlayCoordinator: NSObject, ObservableObject {
                 display.geometry = DisplayGeometry(frame: frame, visibleFrame: screen.visibleFrame)
             }
             let selected = displaySelection == .all || index == 0
-            let visible = selected && DesktopSupports.displayIsVisible(for: observedWindows, on: display.geometry)
+            let visible = selected && observedWindows != nil
+                && DesktopSupports.displayIsVisible(for: observedWindows, on: display.geometry)
             display.setVisible(visible)
             guard visible else { continue }
 
@@ -302,17 +387,19 @@ final class OverlayCoordinator: NSObject, ObservableObject {
                     y: surface.y,
                     velocityX: velocity[surface.identity]?.dx ?? 0,
                     velocityY: velocity[surface.identity]?.dy ?? 0,
-                    visibleRanges: surface.visibleRanges
+                    visibleRanges: surface.visibleRanges, windowHeight: surface.windowHeight
                 )
             }
-            display.dockBounds = dockGeometry.bottomBounds(for: display.geometry, primaryFrame: primary)
+            display.showsDockCap = DesktopSupports.showsDockCap(for: observedWindows, on: display.geometry)
+            display.dockBounds = dockGeometry.bottomBounds(for: display.geometry, primaryFrame: primary,
+                                                         minimumRefreshInterval: isLocked ? 1 : 0.35)
             if let dock = display.dockBounds {
                 // The rounded shoulders do not support a horizontal snow layer.
-                let topEdge = dock.insetBy(dx: min(dock.height * 0.22, dock.width * 0.1), dy: 0)
+                let topEdge = dock.insetBy(dx: min(max(14, dock.height * 0.46), dock.width * 0.17), dy: 0)
                 supports.append(SnowSupport(id: "dock", minX: topEdge.minX, maxX: topEdge.maxX,
                                             y: dock.maxY, velocityX: 0))
             }
-            display.world.update(size: frame.size, supports: supports)
+            display.world.update(size: frame.size, supports: supports, dockBounds: display.dockBounds)
         }
     }
 }
@@ -335,7 +422,7 @@ extension NSPanel {
         hasShadow = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         animationBehavior = .none
         isMovable = false
     }

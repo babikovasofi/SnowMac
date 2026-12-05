@@ -7,7 +7,6 @@ struct SnowMacSettings: Codable, Equatable {
     var wind = 0.0
     var snowOnSupports = true
     var autoPlow = false
-    var clearsDock = false
     var plowAcrossDisplays: Bool?
     var displays = "all"
     var scene = SnowScene.current

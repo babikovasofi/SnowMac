@@ -256,19 +256,24 @@ enum SnowInputRegions {
         }
     }
 
+    static func windowEdgeInset(for drift: SnowDrift) -> CGFloat {
+        guard let id = drift.id, id != "dock" else { return 0 }
+        return min(22, max(0, (drift.right - drift.left - 64) / 2))
+    }
+
     static func depthScale(at x: CGFloat, drift: SnowDrift, dockBounds: CGRect?) -> CGFloat {
         let distance: CGFloat
         let taper: CGFloat
-        if drift.id == "dock" {
-            distance = min(x - drift.left, drift.right - x)
-            taper = 18
+        if drift.id != nil {
+            distance = min(x - drift.left, drift.right - x) - windowEdgeInset(for: drift)
+            taper = drift.id == "dock" ? 18 : min(26, (drift.right - drift.left) * 0.20)
         } else if drift.id == nil, let dock = dockBounds {
             distance = max(dock.minX - x, x - dock.maxX)
-            taper = max(drift.columnWidth, dock.height * 0.45)
+            taper = max(drift.columnWidth, min(16, dock.height * 0.24))
         } else {
             return 1
         }
-        let fraction = min(1, max(0, distance / taper))
+        let fraction = min(1, max(0, distance / max(1, taper)))
         return fraction * fraction * (3 - 2 * fraction)
     }
 }

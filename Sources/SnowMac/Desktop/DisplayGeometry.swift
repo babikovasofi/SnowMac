@@ -62,6 +62,7 @@ struct WindowSurface: Equatable {
     let xRange: Range<CGFloat>
     let visibleRanges: [Range<CGFloat>]
     let y: CGFloat
+    let windowHeight: CGFloat
 
     var id: String { "window-\(identity.owner)-\(identity.number)" }
 }
@@ -73,22 +74,35 @@ enum DesktopSupports {
         return frontWindow?.frame.insetBy(dx: -1, dy: -1).contains(frame) != true
     }
 
+    static func showsDockCap(for windows: [DesktopWindow]?, on display: DisplayGeometry) -> Bool {
+        guard let windows else { return false }
+        let workArea = display.visibleFrame
+        return !windows.contains {
+            $0.isSupport && $0.frame.insetBy(dx: -2, dy: -2).contains(workArea)
+        }
+    }
+
     static func surfaces(
         for windows: [DesktopWindow],
         on display: DisplayGeometry
     ) -> [WindowSurface] {
         var surfaces: [WindowSurface] = []
         let origin = display.frame.minX
+        // Some display modes reserve more space than the menu bar occupies.
+        let topLimit = max(display.visibleFrame.maxY, display.frame.maxY - 28)
         for (index, window) in windows.enumerated() where window.isSupport {
             let top = window.frame.maxY
             let left = max(window.frame.minX, display.visibleFrame.minX)
             let right = min(window.frame.maxX, display.visibleFrame.maxX)
-            guard top > display.visibleFrame.minY, top < display.visibleFrame.maxY,
+            guard top > display.visibleFrame.minY, top < topLimit,
                   right > left else { continue }
 
             var ranges = [left..<right]
             for occluder in windows.prefix(index) {
                 let frame = occluder.frame
+                // Screen-wide system surfaces can be transparent, such as Notification Center's backdrop.
+                // WindowServer already covers this layer when a system surface is opaque.
+                if !occluder.isSupport && frame.contains(display.frame) { continue }
                 // Keep the snow above the covered edge of the supporting window.
                 guard frame.minY < top + 14, frame.maxY >= top else { continue }
                 ranges = ranges.flatMap { subtract(frame.minX..<frame.maxX, from: $0) }
@@ -102,7 +116,7 @@ enum DesktopSupports {
                     identity: window.identity,
                     xRange: (window.frame.minX - origin)..<(window.frame.maxX - origin),
                     visibleRanges: visibleRanges,
-                    y: top - display.frame.minY
+                    y: top - display.frame.minY, windowHeight: window.frame.height
                 )
             )
         }

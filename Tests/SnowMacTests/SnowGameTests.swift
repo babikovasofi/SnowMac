@@ -197,28 +197,31 @@ final class SnowGameTests: XCTestCase {
         XCTAssertTrue(zip(before, after).contains { $1 > $0 })
     }
 
-    func testPlowClearsGroundAndOptionallyClearsDock() throws {
-        var floorOnly = SnowWorld(size: size)
-        floorOnly.update(size: size, supports: [
-            SnowSupport(id: "dock", minX: 155, maxX: 270, y: 55, velocityX: 0)
+    func testPlowClearsEverySurfaceAndPausesSnowfall() throws {
+        var world = SnowWorld(size: size)
+        world.update(size: size, supports: [
+            SnowSupport(id: "dock", minX: 155, maxX: 270, y: 55, velocityX: 0),
+            SnowSupport(id: "window", minX: 25, maxX: 130, y: 100, velocityX: 0)
         ])
-        for _ in 0..<(60 * 40) { floorOnly.advance(elapsed: step, intensity: 1, locked: false) }
-        let beforeFloor = try XCTUnwrap(floorOnly.frame.drifts.first).heights
-        let beforeDock = try XCTUnwrap(floorOnly.frame.drifts.first { $0.id == "dock" }).heights
-        var dockAndFloor = floorOnly
+        for _ in 0..<(60 * 40) { world.advance(elapsed: step, intensity: 1, locked: false) }
+        XCTAssertEqual(world.frame.drifts.count, 3)
+        XCTAssertTrue(world.frame.drifts.allSatisfy { $0.heights.contains { $0 > 0 } })
+        world.spawn(.snowman)
 
-        floorOnly.startPlow(clearsDock: false)
-        dockAndFloor.startPlow(clearsDock: true)
-        for _ in 0..<(60 * 2) {
-            floorOnly.advance(elapsed: step, intensity: 0, locked: false)
-            dockAndFloor.advance(elapsed: step, intensity: 0, locked: false)
+        world.startPlow()
+        for _ in 0..<(60 * 8) where world.gameFrame.plow != nil {
+            world.advance(elapsed: step, intensity: 1, locked: false)
         }
-        let ground = try XCTUnwrap(dockAndFloor.frame.drifts.first).heights
-        let untouchedDock = try XCTUnwrap(floorOnly.frame.drifts.first { $0.id == "dock" }).heights
-        let cleanedDock = try XCTUnwrap(dockAndFloor.frame.drifts.first { $0.id == "dock" }).heights
-        XCTAssertLessThan(ground.reduce(0, +), beforeFloor.reduce(0, +))
-        XCTAssertGreaterThanOrEqual(untouchedDock.reduce(0, +), beforeDock.reduce(0, +))
-        XCTAssertLessThan(cleanedDock.reduce(0, +), untouchedDock.reduce(0, +))
+        XCTAssertNil(world.gameFrame.plow)
+        XCTAssertTrue(world.frame.drifts.flatMap(\.heights).allSatisfy { $0 == 0 })
+        XCTAssertTrue(world.frame.flakes.isEmpty)
+        XCTAssertEqual(world.gameFrame.bodies.count, 1)
+
+        for _ in 0..<119 { world.advance(elapsed: step, intensity: 1, locked: false) }
+        XCTAssertTrue(world.frame.flakes.isEmpty)
+        XCTAssertTrue(world.frame.drifts.flatMap(\.heights).allSatisfy { $0 == 0 })
+        for _ in 0..<6 { world.advance(elapsed: step, intensity: 1, locked: false) }
+        XCTAssertFalse(world.frame.flakes.isEmpty)
     }
 
     func testSnowmenSpawnAtDistinctUnoccupiedPositions() throws {
@@ -366,6 +369,27 @@ final class SnowGameTests: XCTestCase {
         XCTAssertEqual(game.frame.bodies.first?.velocity, .zero)
     }
 
+    func testOffsetHandRolledStackCraftsOnFloorAndBareDockShoulder() {
+        let dock = CGRect(x: 100, y: 0, width: 160, height: 48)
+        for dockBounds: CGRect? in [nil, dock] {
+            var game = SnowGame(seed: 1)
+            game.dockBounds = dockBounds
+            let base = dockBounds?.maxY ?? 0
+            for (x, y, diameter) in [(105.0, 23.5, 47.0), (120, 64, 34), (131, 92.5, 23)] {
+                game.beginRoll(at: CGPoint(x: 300, y: 0), width: size.width)
+                game.gather((diameter * diameter - 144) / 14)
+                let centerX = dockBounds == nil ? x : 105 - (x - 105) / 2
+                let placement = CGPoint(x: centerX, y: base + y)
+                game.drag(to: placement, elapsed: 0.2, size: size)
+                game.drag(to: placement, elapsed: 0.2, size: size)
+                game.endDrag()
+                for _ in 0..<10 { _ = game.advance(dt: step, size: size) { _, _ in 0 } }
+            }
+            XCTAssertEqual(game.frame.bodies.map(\.kind), [.snowman])
+            XCTAssertEqual(game.frame.bodies.first?.center.y, base + SnowBodyKind.snowman.size.height / 2)
+        }
+    }
+
     func testThreeSlightlyOffsetBallsStillCraftASnowman() {
         var world = SnowWorld(size: size)
         world.advance(elapsed: step, intensity: 0, locked: false)
@@ -376,7 +400,7 @@ final class SnowGameTests: XCTestCase {
         XCTAssertEqual(world.gameFrame.bodies.map(\.kind), [.snowman])
     }
 
-    func testFastBallLeavesThroughTheSideEdge() throws {
+    func testFastBallStopsAtTheSideEdge() throws {
         var game = SnowGame(seed: 2)
         game.spawn(.ball, at: CGPoint(x: 30, y: 100), width: size.width)
         let id = try XCTUnwrap(game.frame.bodies.first?.id)
@@ -384,7 +408,9 @@ final class SnowGameTests: XCTestCase {
         game.drag(to: CGPoint(x: -20, y: 100), elapsed: 0.02, size: size)
         game.endDrag()
         for _ in 0..<10 { _ = game.advance(dt: 1.0 / 60, size: size, surface: { _, _ in 0 }) }
-        XCTAssertTrue(game.frame.bodies.isEmpty)
+        let ball = try XCTUnwrap(game.frame.bodies.first)
+        XCTAssertEqual(ball.velocity.dx, 0)
+        XCTAssertEqual(ball.center.x, ball.size.width / 2, accuracy: 0.5)
     }
 
     func testSlowBallStopsAtTheSideEdgeWithoutBouncing() throws {
@@ -432,6 +458,81 @@ final class SnowGameTests: XCTestCase {
         XCTAssertEqual(bodies.count, 2)
         XCTAssertEqual(bodies[0].center.y, 85)
         XCTAssertEqual(bodies[1].center.y, 115)
+    }
+
+    func testSolidDockBlocksDraggedBodyAtItsSideAndSupportsOuterShoulder() throws {
+        var world = SnowWorld(size: size)
+        let dock = CGRect(x: 120, y: 0, width: 180, height: 60)
+        let cap = SnowSupport(id: "dock", minX: 135, maxX: 285, y: 60, velocityX: 0)
+        world.update(size: size, supports: [cap], dockBounds: dock)
+        world.advance(elapsed: step, intensity: 0, locked: false)
+        world.spawn(.snowman, at: CGPoint(x: 60, y: 41))
+        let body = try XCTUnwrap(world.gameFrame.bodies.first)
+        world.beginDrag(id: body.id)
+        world.drag(to: CGPoint(x: 250, y: 41), elapsed: 0.1)
+        XCTAssertEqual(world.gameFrame.bodies.first?.center.x, dock.minX - body.size.width / 2)
+        world.drag(to: CGPoint(x: 124, y: 150), elapsed: 0.1)
+        world.drag(to: CGPoint(x: 124, y: 80), elapsed: 0.2)
+        world.drag(to: CGPoint(x: 124, y: 101), elapsed: 0.2)
+        world.endDrag()
+        for _ in 0..<60 { world.advance(elapsed: step, intensity: 0, locked: false) }
+        XCTAssertEqual(world.gameFrame.bodies.first?.center, CGPoint(x: 124, y: 101))
+    }
+
+    func testDraggingSnowmanOntoWindowCatchesFeetAndAllowsPlacement() throws {
+        var world = SnowWorld(size: size)
+        let window = SnowSupport(id: "finder", minX: 40, maxX: 240, y: 100, velocityX: 0)
+        world.update(size: size, supports: [window])
+        world.advance(elapsed: step, intensity: 0, locked: false)
+        world.spawn(.snowman, at: CGPoint(x: 110, y: 65))
+        let id = try XCTUnwrap(world.gameFrame.bodies.first?.id)
+        world.beginDrag(id: id)
+        world.drag(to: CGPoint(x: 110, y: 153), elapsed: 0.1)
+        world.drag(to: CGPoint(x: 110, y: 100), elapsed: 0.2)
+        XCTAssertEqual(world.gameFrame.bodies.first?.center.y, 141)
+        world.endDrag()
+        for _ in 0..<60 { world.advance(elapsed: step, intensity: 0, locked: false) }
+        XCTAssertEqual(world.gameFrame.bodies.first?.center.y, 141)
+    }
+
+    func testSnowballCanBePlacedDirectlyOnWindowRim() throws {
+        var world = SnowWorld(size: size)
+        let window = SnowSupport(id: "finder", minX: 40, maxX: 240, y: 100, velocityX: 0)
+        world.update(size: size, supports: [window])
+        world.advance(elapsed: step, intensity: 0, locked: false)
+        world.spawn(.ball, at: CGPoint(x: 110, y: 60))
+        let id = try XCTUnwrap(world.gameFrame.bodies.first?.id)
+        world.beginDrag(id: id)
+        world.drag(to: CGPoint(x: 110, y: 100), elapsed: 0.1)
+        XCTAssertEqual(world.gameFrame.bodies.first?.center.y, 113)
+        world.endDrag()
+        for _ in 0..<60 { world.advance(elapsed: step, intensity: 0, locked: false) }
+        XCTAssertEqual(world.gameFrame.bodies.first?.center.y, 113)
+    }
+
+    func testLockedSnowmanImmediatelyClearsExpandingDock() throws {
+        var world = SnowWorld(size: size)
+        world.advance(elapsed: step, intensity: 0, locked: false)
+        world.spawn(.snowman, at: CGPoint(x: 100, y: 41))
+        world.advance(elapsed: step, intensity: 0, locked: true)
+        world.update(size: size, supports: [], dockBounds: CGRect(x: 119, y: 0, width: 180, height: 60))
+        XCTAssertEqual(world.gameFrame.bodies.first?.center.y, 101)
+    }
+
+    func testSnowmanRidesWindowAndBouncesOnFastMovement() throws {
+        var world = SnowWorld(size: size)
+        func window(_ x: CGFloat, _ y: CGFloat, _ speed: CGFloat) -> SnowSupport {
+            SnowSupport(id: "finder", minX: x, maxX: x + 180, y: y, velocityX: speed)
+        }
+        world.update(size: size, supports: [window(40, 100, 0)])
+        world.advance(elapsed: step, intensity: 0, locked: false)
+        world.spawn(.snowman, at: CGPoint(x: 100, y: 141))
+        world.update(size: size, supports: [window(50, 108, 80)])
+        XCTAssertEqual(world.gameFrame.bodies.first?.center, CGPoint(x: 110, y: 149))
+        world.update(size: size, supports: [window(80, 108, 850)])
+        let body = try XCTUnwrap(world.gameFrame.bodies.first)
+        XCTAssertEqual(body.center, CGPoint(x: 140, y: 149))
+        XCTAssertGreaterThan(body.velocity.dy, 0)
     }
 
     private func settledWorld() throws -> SnowWorld {

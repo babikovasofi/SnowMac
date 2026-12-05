@@ -78,6 +78,26 @@ final class DockGeometryTests: XCTestCase {
         }
     }
 
+    func testFallbackCountsRecentAndRunningAppTilesOnce() {
+        let count = DockGeometryProvider.estimatedAppCount(
+            pinned: ["pinned.app"],
+            recent: ["pinned.app", "recent.app", "recent.app"],
+            running: ["com.apple.finder", "pinned.app", "recent.app", "running.app", "running.app"]
+        )
+
+        XCTAssertEqual(count, 4)
+    }
+
+    func testRunningAppBeyondRecentLimitStillGetsATile() {
+        let count = DockGeometryProvider.estimatedAppCount(
+            pinned: ["pinned.app"],
+            recent: ["first.app", "second.app", "third.app", "running.app"],
+            running: ["running.app"]
+        )
+
+        XCTAssertEqual(count, 6)
+    }
+
     func testObservedDockUsesLocalPointsAndRejectsFullScreenLayers() throws {
         let frame = CGRect(x: -1200, y: 40, width: 1200, height: 800)
         let display = DisplayGeometry(

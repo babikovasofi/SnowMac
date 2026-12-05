@@ -8,16 +8,18 @@ struct SnowSupport: Equatable {
     let y: CGFloat
     let velocityX: CGFloat
     let velocityY: CGFloat
+    let windowHeight: CGFloat?
     let visibleRanges: [Range<CGFloat>]
 
     init(id: String, minX: CGFloat, maxX: CGFloat, y: CGFloat,
-         velocityX: CGFloat, velocityY: CGFloat = 0, visibleRanges: [Range<CGFloat>]? = nil) {
+         velocityX: CGFloat, velocityY: CGFloat = 0, visibleRanges: [Range<CGFloat>]? = nil, windowHeight: CGFloat? = nil) {
         self.id = id
         self.minX = minX
         self.maxX = maxX
         self.y = y
         self.velocityX = velocityX
         self.velocityY = velocityY
+        self.windowHeight = windowHeight
         self.visibleRanges = visibleRanges ?? (maxX > minX ? [minX..<maxX] : [])
     }
 }

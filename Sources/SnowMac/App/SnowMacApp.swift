@@ -65,6 +65,10 @@ final class SnowMacDelegate: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(togglePanel)
 
+        let workspace = NSWorkspace.shared.notificationCenter
+        for notification in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification] {
+            workspace.addObserver(self, selector: #selector(hidePanel), name: notification, object: nil)
+        }
         coordinator.start()
         preferencesSubscription = preferences.$settings.sink { [weak self] settings in
             self?.apply(settings, to: coordinator)
@@ -80,6 +84,7 @@ final class SnowMacDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         hidePanel()
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
         appearanceObservation?.invalidate()
         preferencesSubscription?.cancel()
         coordinator?.stop()
@@ -97,7 +102,6 @@ final class SnowMacDelegate: NSObject, NSApplicationDelegate {
             coordinator.snowOnSupports = settings.snowOnSupports
         }
         if coordinator.autoPlow != settings.autoPlow { coordinator.autoPlow = settings.autoPlow }
-        if coordinator.clearsDock != settings.clearsDock { coordinator.clearsDock = settings.clearsDock }
         coordinator.plowAcrossDisplays = settings.plowAcrossDisplays ?? false
         let displays = DisplaySelection(rawValue: settings.displays) ?? .all
         if coordinator.displaySelection != displays { coordinator.displaySelection = displays }
@@ -132,7 +136,7 @@ final class SnowMacDelegate: NSObject, NSApplicationDelegate {
         installClickMonitors()
     }
 
-    private func hidePanel() {
+    @objc private func hidePanel() {
         panel?.orderOut(nil)
         removeClickMonitors()
     }

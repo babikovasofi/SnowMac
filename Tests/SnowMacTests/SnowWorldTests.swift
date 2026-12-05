@@ -173,6 +173,72 @@ final class SnowWorldTests: XCTestCase {
         XCTAssertEqual(mass(on: lower.id, in: world.frame), 0)
     }
 
+    func testSnowAccumulatesOnDockBelowAnOverlappingWindow() {
+        var world = SnowWorld(size: size)
+        let window = SnowSupport(id: "finder", minX: 0, maxX: size.width, y: 145, velocityX: 0)
+        let dock = SnowSupport(id: "dock", minX: 90, maxX: 260, y: 50, velocityX: 0)
+        world.update(size: size, supports: [window, dock])
+        fill(&world)
+        XCTAssertGreaterThan(mass(on: "finder", in: world.frame), 0)
+        XCTAssertGreaterThan(mass(on: "dock", in: world.frame), 0)
+    }
+
+    func testShrinkingWindowShedsSnowFromRemovedEdge() {
+        var world = SnowWorld(size: size)
+        let wide = SnowSupport(id: "finder", minX: 20, maxX: 260, y: 120, velocityX: 0)
+        world.update(size: size, supports: [wide])
+        fill(&world)
+        let narrow = SnowSupport(id: "finder", minX: 20, maxX: 140, y: 120, velocityX: 0)
+        world.update(size: size, supports: [narrow])
+
+        XCTAssertTrue(world.frame.flakes.contains {
+            $0.sourceSupportID == "finder" && $0.position.x >= 140 && $0.velocity.dy < 0
+        })
+        XCTAssertGreaterThan(mass(on: "finder", in: world.frame), 0)
+    }
+
+    func testShrinkingDockShedsSnowFromBothEdges() {
+        var world = SnowWorld(size: size)
+        let wide = SnowSupport(id: "dock", minX: 20, maxX: 300, y: 70, velocityX: 0)
+        world.update(size: size, supports: [wide])
+        fill(&world)
+        let narrow = SnowSupport(id: "dock", minX: 85, maxX: 235, y: 55, velocityX: 0)
+        world.update(size: size, supports: [narrow])
+
+        let powder = world.frame.flakes.filter { $0.sourceSupportID == "dock" }
+        XCTAssertTrue(powder.contains { $0.position.x < 85 && $0.velocity.dx < 0 })
+        XCTAssertTrue(powder.contains { $0.position.x >= 235 && $0.velocity.dx > 0 })
+        XCTAssertGreaterThan(mass(on: "dock", in: world.frame), 0)
+    }
+
+    func testLoweringWindowTopDuringResizeDislodgesSnow() {
+        var world = SnowWorld(size: size)
+        let tall = SnowSupport(id: "finder", minX: 20, maxX: 260, y: 145,
+                               velocityX: 0, windowHeight: 115)
+        world.update(size: size, supports: [tall])
+        fill(&world)
+        let shorter = SnowSupport(id: "finder", minX: 20, maxX: 260, y: 125,
+                                  velocityX: 0, windowHeight: 95)
+        world.update(size: size, supports: [shorter])
+        XCTAssertTrue(world.frame.flakes.contains { $0.sourceSupportID == "finder" && $0.position.y > 145 })
+    }
+
+    func testScatterToolClearsWindowSnowWithoutCreatingABall() {
+        var world = SnowWorld(size: size)
+        world.update(size: size, supports: [support()])
+        fill(&world)
+        let before = mass(on: "finder", in: world.frame)
+        guard let drift = world.frame.drifts.first(where: { $0.id == "finder" }),
+              let column = drift.heights.indices.max(by: { drift.heights[$0] < drift.heights[$1] }) else {
+            return XCTFail("Expected accumulated window snow")
+        }
+        let x = drift.firstColumnX + (CGFloat(column) + 0.5) * drift.columnWidth
+        world.shovel(at: CGPoint(x: x, y: drift.baseY + drift.heights[column]), direction: 1)
+        XCTAssertLessThan(mass(on: "finder", in: world.frame), before)
+        XCTAssertTrue(world.frame.flakes.contains(where: \.isDislodged))
+        XCTAssertTrue(world.gameFrame.bodies.isEmpty)
+    }
+
     func testMovementTransfersSnowAndFastMotionShedsMore() {
         var stationary = SnowWorld(size: size)
         stationary.update(size: size, supports: [support()])
