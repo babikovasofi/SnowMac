@@ -15,7 +15,7 @@ Snow on your Mac desktop. Roll snowballs, build snowmen, and choose from five wi
 3. **Copy SnowMac.** Drag the **SnowMac** icon on the left onto the **Applications** folder on the right.
 4. **Start the snow.** In Finder, open **Applications** and double-click **SnowMac**. Click the snowflake by the clock to open its controls.
 
-> **First launch.** This build has no Apple notarization. If your Mac says it can’t verify the developer, close the warning. Open **System Settings → Privacy & Security**, then click **Open Anyway** for SnowMac and confirm. [Apple’s instructions](https://support.apple.com/en-us/102445).
+> **First launch.** This build has no Apple notarization. If your Mac says it can’t verify the developer, click **Done**. In the disk image, open **First Launch** and click **Open Privacy & Security**. Then click **Open Anyway** for SnowMac and confirm. [Apple’s instructions](https://support.apple.com/en-us/102445).
 
 <details>
 <summary>Установка на русском</summary>
@@ -25,7 +25,7 @@ Snow on your Mac desktop. Roll snowballs, build snowmen, and choose from five wi
 3. **Перетащите приложение.** В открывшемся окне перетащите SnowMac слева на папку **Applications («Программы»)** справа.
 4. **Запустите снег.** Откройте **«Программы»** в Finder и дважды нажмите SnowMac. Настройки откроются по снежинке в строке меню рядом с часами.
 
-Если Mac не смог проверить разработчика, закройте предупреждение. Откройте **«Системные настройки» → «Конфиденциальность и безопасность»**, нажмите **«Всё равно открыть»** для SnowMac и подтвердите запуск. [Инструкция Apple](https://support.apple.com/ru-ru/102445).
+Если Mac не смог проверить разработчика, нажмите **«Готово»**. В окне установщика откройте **First Launch**. Нажмите **«Открыть “Конфиденциальность и безопасность”»**, затем **«Всё равно открыть»** для SnowMac и подтвердите запуск. [Инструкция Apple](https://support.apple.com/ru-ru/102445).
 
 </details>
 
