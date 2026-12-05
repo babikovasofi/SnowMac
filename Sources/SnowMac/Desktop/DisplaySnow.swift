@@ -69,11 +69,7 @@ final class DisplaySnow {
 
     func setWallpaper(_ image: NSImage?) {
         wallpaperView.image = image
-        if image != nil {
-            wallpaper.orderFrontRegardless()
-        } else {
-            wallpaper.orderOut(nil)
-        }
+        setLayer(wallpaper, visible: image != nil)
     }
 
     func configureInteraction(locked: Bool, tool: DesktopSnowTool) {
@@ -144,7 +140,7 @@ final class DisplaySnow {
         guard visible != isVisible else { return }
         isVisible = visible
         if visible {
-            if wallpaperView.image != nil { wallpaper.orderFrontRegardless() }
+            setLayer(wallpaper, visible: wallpaperView.image != nil)
             falling.orderFrontRegardless()
             settled.orderFrontRegardless()
         } else {
@@ -157,6 +153,11 @@ final class DisplaySnow {
             plowSnow.orderOut(nil)
             windowSnow.orderOut(nil)
         }
+    }
+
+    func prepareForSpaceChange() {
+        setVisible(false)
+        world.update(size: geometry.frame.size, supports: [])
     }
 
     func teardown() {

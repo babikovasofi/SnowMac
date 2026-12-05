@@ -288,6 +288,14 @@ final class DisplayGeometryTests: XCTestCase {
         XCTAssertTrue(DesktopSupports.showsDockCap(for: [partial], on: display))
     }
 
+    @MainActor
+    func testPassiveSnowPanelHidesInMissionControlAndIgnoresInput() {
+        let panel = PassiveSnowPanel(frame: CGRect(x: 0, y: 0, width: 120, height: 100), level: .normal)
+        XCTAssertTrue(panel.collectionBehavior.contains(.transient))
+        XCTAssertFalse(panel.collectionBehavior.contains(.stationary))
+        XCTAssertTrue(panel.ignoresMouseEvents)
+    }
+
     func testDockSnowCompositesAboveAppWindowsAndBelowDockIcons() {
         let snowLevel = DisplaySnow.dockSnowLevel.rawValue
         XCTAssertGreaterThan(snowLevel, NSWindow.Level.normal.rawValue)

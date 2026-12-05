@@ -201,13 +201,10 @@ final class OverlayCoordinator: NSObject, ObservableObject {
 
     @objc private func spaceChanged() {
         spaceSettlesAt = ProcessInfo.processInfo.systemUptime + 0.4
-        for display in displays { display.setVisible(false) }
+        for display in displays { display.prepareForSpaceChange() }
         cancelPlay()
         resetMotion()
         dockGeometry.invalidate()
-        for display in displays {
-            display.world.update(size: display.geometry.frame.size, supports: [])
-        }
     }
 
     @objc private func displaySlept() {
@@ -422,7 +419,7 @@ extension NSPanel {
         hasShadow = false
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle, .fullScreenNone]
         animationBehavior = .none
         isMovable = false
     }

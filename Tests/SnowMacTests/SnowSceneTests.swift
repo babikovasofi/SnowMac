@@ -76,6 +76,15 @@ final class SnowSceneTests: XCTestCase {
         display.setVisible(false)
         XCTAssertTrue(display.isWallpaperVisible)
         XCTAssertFalse(display.isFallingSnowVisible)
+        display.setVisible(true)
+        for _ in 0..<2 {
+            display.prepareForSpaceChange()
+            XCTAssertTrue(display.isWallpaperVisible)
+            XCTAssertFalse(display.isFallingSnowVisible)
+            display.setVisible(true)
+            XCTAssertTrue(display.isWallpaperVisible)
+            XCTAssertTrue(display.isFallingSnowVisible)
+        }
         display.teardown()
         XCTAssertFalse(display.isWallpaperVisible)
     }
