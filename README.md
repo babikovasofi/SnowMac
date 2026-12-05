@@ -6,7 +6,7 @@ SnowMac brings interactive snowfall to your Mac desktop. Snow settles on windows
 
 ## Download and install
 
-**[Open the downloads page](https://github.com/babikovasofi/SnowMac/releases)**
+**[Download SnowMac.dmg](https://github.com/babikovasofi/SnowMac/releases/download/v0.1.0/SnowMac.dmg)**
 
 1. Open the latest release. Under **Assets**, click **SnowMac.dmg**.
 2. Open **Downloads** in Finder and double-click **SnowMac.dmg**.
@@ -15,6 +15,8 @@ SnowMac brings interactive snowfall to your Mac desktop. Snow settles on windows
 
 Requires macOS 14 or later. Supports Apple silicon and Intel Macs.
 
+If macOS says it cannot verify the developer, close the warning. Open **System Settings → Privacy & Security**, then click **Open Anyway** for SnowMac and confirm. This preview has no Apple notarization. [Apple’s instructions](https://support.apple.com/en-us/102445).
+
 <details>
 <summary>Установка на русском</summary>
 
@@ -22,6 +24,8 @@ Requires macOS 14 or later. Supports Apple silicon and Intel Macs.
 2. В Finder откройте папку **«Загрузки»** и дважды нажмите **SnowMac.dmg**.
 3. В открывшемся окне перетащите значок **SnowMac** на папку **Applications («Программы»)**.
 4. В Finder откройте **«Программы»** и запустите **SnowMac**. Настройки снега открываются по значку снежинки в строке меню.
+
+Если macOS не сможет проверить разработчика, закройте предупреждение. Откройте **«Системные настройки» → «Конфиденциальность и безопасность»**, найдите SnowMac, нажмите **«Всё равно открыть»** и подтвердите запуск. [Инструкция Apple](https://support.apple.com/ru-ru/102445).
 
 </details>
 
