@@ -1,18 +1,40 @@
 # SnowMac
 
-## Локальный прототип
+![SnowMac. Interactive snowfall over a winter village.](/docs/media/snowmac-cover.jpg)
 
-Откройте `SnowMac.xcodeproj` в Xcode, выберите схему SnowMac и нажмите Run.
-Приложение появится под значком снежинки в строке меню. Ползунок меняет
-интенсивность осадков, замок переключает взаимодействие с рабочим столом.
+SnowMac brings interactive snowfall to your Mac desktop. Snow settles on windows and the Dock. Roll it into snowballs, build a snowman, or clear a path with the snowplow. Keep your own wallpaper or choose one of five winter scenes with day and night lighting.
 
-Проверки прототипа для разработчиков:
+## Download and install
+
+**[Open the downloads page](https://github.com/babikovasofi/SnowMac/releases)**
+
+1. Open the latest release. Under **Assets**, click **SnowMac.dmg**.
+2. Open **Downloads** in Finder and double-click **SnowMac.dmg**.
+3. In the window that opens, drag **SnowMac** onto the **Applications** folder.
+4. Open **Applications** in Finder and double-click **SnowMac**. Click the snowflake in the menu bar to adjust the snow.
+
+Requires macOS 14 or later. Supports Apple silicon and Intel Macs.
+
+<details>
+<summary>Установка на русском</summary>
+
+1. Откройте [страницу загрузки](https://github.com/babikovasofi/SnowMac/releases). В последнем выпуске найдите раздел **Assets** и нажмите **SnowMac.dmg**.
+2. В Finder откройте папку **«Загрузки»** и дважды нажмите **SnowMac.dmg**.
+3. В открывшемся окне перетащите значок **SnowMac** на папку **Applications («Программы»)**.
+4. В Finder откройте **«Программы»** и запустите **SnowMac**. Настройки снега открываются по значку снежинки в строке меню.
+
+</details>
+
+To start SnowMac when you sign in, add it under **System Settings → General → Login Items & Extensions → Open at Login**.
+
+<details>
+<summary>Build from source</summary>
+
+Open `SnowMac.xcodeproj` and run the SnowMac scheme in Xcode. To run the tests:
 
 ```sh
 xcodebuild test -project SnowMac.xcodeproj -scheme SnowMac -destination 'platform=macOS'
 ```
-
-В SnowMac установлен Harness для Codex. Источник переноса — [babikovasofi/harness@1957392](https://github.com/babikovasofi/harness/tree/1957392).
 
 ## Работа в Codex
 
@@ -49,3 +71,5 @@ SessionStart обновляет индекс в фоне. Настройки т�
 проекта. Локальный сервер использует Node.js и npx. Транскрибация использует
 локальные зависимости, указанные в
 [инструкции транскрибации](.agents/skills/transcribe/references/local-setup.md).
+
+</details>
