@@ -2,34 +2,40 @@
 
 ![SnowMac. Interactive snowfall over a winter village.](/docs/media/snowmac-cover.jpg)
 
-SnowMac brings interactive snowfall to your Mac desktop. Snow settles on windows and the Dock. Roll it into snowballs, build a snowman, or clear a path with the snowplow. Keep your own wallpaper or choose one of five winter scenes with day and night lighting.
+Snow on your Mac desktop. Roll snowballs, build snowmen, and choose from five winter scenes.
 
 ## Download and install
 
-**[Download SnowMac.dmg](https://github.com/babikovasofi/SnowMac/releases/download/v0.1.0/SnowMac.dmg)**
+**[Download SnowMac.dmg](https://github.com/babikovasofi/SnowMac/releases/latest/download/SnowMac.dmg)** · [See Releases](https://github.com/babikovasofi/SnowMac/releases/latest)
 
-1. Open the latest release. Under **Assets**, click **SnowMac.dmg**.
-2. Open **Downloads** in Finder and double-click **SnowMac.dmg**.
-3. In the window that opens, drag **SnowMac** onto the **Applications** folder.
-4. Open **Applications** in Finder and double-click **SnowMac**. Click the snowflake in the menu bar to adjust the snow.
+**macOS 14 or later** · Apple silicon and Intel
 
-Requires macOS 14 or later. Supports Apple silicon and Intel Macs.
+1. **Download.** Click **Download SnowMac.dmg** above. If you’re on the release page, look for **SnowMac.dmg** under **Assets**.
+2. **Open the installer.** In Finder, open **Downloads** and double-click **SnowMac.dmg**.
+3. **Copy SnowMac.** Drag the **SnowMac** icon on the left onto the **Applications** folder on the right.
+4. **Start the snow.** In Finder, open **Applications** and double-click **SnowMac**. Click the snowflake by the clock to open its controls.
 
-If macOS says it cannot verify the developer, close the warning. Open **System Settings → Privacy & Security**, then click **Open Anyway** for SnowMac and confirm. This preview has no Apple notarization. [Apple’s instructions](https://support.apple.com/en-us/102445).
+> **First launch.** This build has no Apple notarization. If your Mac says it can’t verify the developer, close the warning. Open **System Settings → Privacy & Security**, then click **Open Anyway** for SnowMac and confirm. [Apple’s instructions](https://support.apple.com/en-us/102445).
 
 <details>
 <summary>Установка на русском</summary>
 
-1. Откройте [страницу загрузки](https://github.com/babikovasofi/SnowMac/releases). В последнем выпуске найдите раздел **Assets** и нажмите **SnowMac.dmg**.
-2. В Finder откройте папку **«Загрузки»** и дважды нажмите **SnowMac.dmg**.
-3. В открывшемся окне перетащите значок **SnowMac** на папку **Applications («Программы»)**.
-4. В Finder откройте **«Программы»** и запустите **SnowMac**. Настройки снега открываются по значку снежинки в строке меню.
+1. **Скачайте файл.** Нажмите [Download SnowMac.dmg](https://github.com/babikovasofi/SnowMac/releases/latest/download/SnowMac.dmg) или выберите **SnowMac.dmg** в разделе **Assets** на странице выпуска.
+2. **Откройте установщик.** В Finder откройте **«Загрузки»** и дважды нажмите **SnowMac.dmg**.
+3. **Перетащите приложение.** В открывшемся окне перетащите SnowMac слева на папку **Applications («Программы»)** справа.
+4. **Запустите снег.** Откройте **«Программы»** в Finder и дважды нажмите SnowMac. Настройки откроются по снежинке в строке меню рядом с часами.
 
-Если macOS не сможет проверить разработчика, закройте предупреждение. Откройте **«Системные настройки» → «Конфиденциальность и безопасность»**, найдите SnowMac, нажмите **«Всё равно открыть»** и подтвердите запуск. [Инструкция Apple](https://support.apple.com/ru-ru/102445).
+Если Mac не смог проверить разработчика, закройте предупреждение. Откройте **«Системные настройки» → «Конфиденциальность и безопасность»**, нажмите **«Всё равно открыть»** для SnowMac и подтвердите запуск. [Инструкция Apple](https://support.apple.com/ru-ru/102445).
 
 </details>
 
-To start SnowMac when you sign in, add it under **System Settings → General → Login Items & Extensions → Open at Login**.
+To launch SnowMac when you sign in, add it under **System Settings → General → Login Items & Extensions → Open at Login**.
+
+## License and contributions
+
+SnowMac is licensed under the [GNU General Public License v3.0 only](LICENSE). If you distribute a modified version, provide its corresponding source code under the same license. Third-party material with its own license remains subject to those terms.
+
+See [Contributing](CONTRIBUTING.md) to report bugs or send changes.
 
 <details>
 <summary>Build from source</summary>
