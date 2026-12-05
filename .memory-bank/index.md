@@ -13,6 +13,7 @@
 - [Требования, путь пользователя и визуальные ориентиры](product-overview/snowmac.md)
 - [Строка меню, замок и первый запуск](product-overview/menu-bar.md)
 - [Визуальное качество, нагрузка и размер приложения](tech-details/performance.md)
+- [Сборка, DMG и публикация релиза](tech-details/build-and-release.md)
 - [Этапы первой версии](tasks/release-plan.md)
 - [Принятые решения](decisions.md)
 
