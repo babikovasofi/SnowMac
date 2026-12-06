@@ -348,6 +348,8 @@ final class OverlayCoordinator: NSObject, ObservableObject {
 
         let renderingCadence = cadence
         for display in displays where display.isVisible {
+            display.world.primeSnowfall(intensity: intensity * renderingCadence.snowfallScale,
+                                        snowOnSupports: snowOnSupports)
             display.world.advance(elapsed: elapsed, intensity: intensity * renderingCadence.snowfallScale, locked: isLocked,
                                   floorDepth: floorDepth, wind: wind, snowOnSupports: snowOnSupports,
                                   toolsEnabled: !isLocked,

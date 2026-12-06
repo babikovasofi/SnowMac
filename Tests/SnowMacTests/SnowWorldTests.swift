@@ -19,6 +19,24 @@ final class SnowWorldTests: XCTestCase {
         }
     }
 
+    func testStartupFlakesReachDockEarlyAndSpaceChangeKeepsItsSnow() {
+        var world = SnowWorld(size: size)
+        let dock = SnowSupport(id: "dock", minX: 55, maxX: 265, y: 40, velocityX: 0)
+        world.update(size: size, supports: [dock])
+        world.primeSnowfall(intensity: 0, snowOnSupports: true)
+        XCTAssertTrue(world.frame.flakes.isEmpty)
+        world.primeSnowfall(intensity: 0.5, snowOnSupports: true)
+        let count = world.frame.flakes.count
+        XCTAssertGreaterThan(count, 0)
+        world.primeSnowfall(intensity: 0.5, snowOnSupports: true)
+        XCTAssertEqual(world.frame.flakes.count, count)
+        for _ in 0..<120 { world.advance(elapsed: step, intensity: 0.5, locked: false) }
+        let dockSnow = mass(on: "dock", in: world.frame)
+        XCTAssertGreaterThan(dockSnow, 0)
+        world.clearWindowSupports()
+        XCTAssertEqual(mass(on: "dock", in: world.frame), dockSnow)
+    }
+
     func testDockKeepsVisibleSnowInLightSnowfall() throws {
         var world = SnowWorld(size: size)
         world.update(size: size, supports: [

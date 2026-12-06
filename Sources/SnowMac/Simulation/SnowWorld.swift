@@ -20,6 +20,7 @@ struct SnowWorld {
     private var accumulator: TimeInterval = 0
     private var snowResumesAt: CGFloat = 0
     private var spawnCredit: CGFloat = 0
+    private var hasStartedSnowfall = false
     private var randomState: UInt64
     let particleLimit: Int
 
@@ -291,6 +292,27 @@ struct SnowWorld {
             game.moveRestingBodies(from: previous?.support, to: surface.support, oldSurface: previous)
         }
         game.resolveDockOverlap()
+    }
+
+    mutating func clearWindowSupports() {
+        let dock = supports.map(\.support).filter { $0.id == "dock" }
+        update(size: size, supports: dock, dockBounds: game.dockBounds)
+    }
+
+    mutating func primeSnowfall(intensity: Double, snowOnSupports: Bool) {
+        guard !hasStartedSnowfall, intensity > 0, size.width > 0, size.height > 0 else { return }
+        hasStartedSnowfall = true
+        let count = min(particleLimit - flakes.count, max(1, Int(size.width / 12 * min(1, intensity * 2))))
+        guard count > 0 else { return }
+        for index in 0..<count {
+            let x = (CGFloat(index) + random(in: 0...1)) * size.width / CGFloat(count)
+            let top = snowOnSupports
+                ? supports.first(where: { $0.column(at: x) != nil })?.support.y ?? 0 : 0
+            let y = min(size.height, top + random(in: 12...100))
+            let velocity = CGVector(dx: random(in: -12...19), dy: random(in: -138 ... -58))
+            flakes.append(SnowFlake(position: CGPoint(x: x, y: y), velocity: velocity,
+                                    radius: random(in: 0.65...2.2), phase: .pi, sourceSupportID: nil))
+        }
     }
 
     mutating func advance(elapsed: TimeInterval, intensity: Double, locked: Bool, floorDepth: CGFloat = 40,

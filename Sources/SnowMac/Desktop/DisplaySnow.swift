@@ -54,6 +54,11 @@ final class DisplaySnow {
         dockSnow = PassiveSnowPanel(frame: screen.frame, level: Self.dockSnowLevel)
         plowSnow = PassiveSnowPanel(frame: screen.frame, level: NSWindow.Level(rawValue: dockLevel + 2))
         windowSnow = PassiveSnowPanel(frame: screen.frame, level: Self.windowSnowLevel)
+        // Show Desktop moves application windows away but keeps the desktop layers in place.
+        for layer in [wallpaper, falling, settled, dockSnow] {
+            layer.collectionBehavior.remove(.transient)
+            layer.collectionBehavior.insert(.stationary)
+        }
         let empty = SnowFrame(size: screen.frame.size, flakes: [], drifts: [])
         dockView = NSHostingView(rootView: SnowView(frame: empty))
         windowView = NSHostingView(rootView: SnowView(frame: empty, layer: .settled))
@@ -157,7 +162,7 @@ final class DisplaySnow {
 
     func prepareForSpaceChange() {
         setVisible(false)
-        world.update(size: geometry.frame.size, supports: [])
+        world.clearWindowSupports()
     }
 
     func teardown() {
