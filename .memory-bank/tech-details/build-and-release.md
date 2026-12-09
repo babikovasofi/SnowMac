@@ -58,6 +58,14 @@ npx --yes appdmg dmg.json SnowMac.dmg
 
 Проверка установщика: смонтировать, убедиться, что `SnowMac.app` нужной версии и архитектур, что есть `.background/installer-background.tiff`, сравнить `shasum -a 256` с загруженным ассетом.
 
+## Первый запуск у пользователя
+
+Приложение подписано ad-hoc и не нотаризовано, поэтому macOS один раз блокирует запуск. Кнопка «Всё равно открыть» в «Конфиденциальность и безопасность» появляется только после неудачной попытки запуска и живёт около часа. Если человек нажал «Удалить в Корзину» или открыл настройки позже, кнопки не будет. Запасной путь: `xattr -dr com.apple.quarantine "/Applications/SnowMac.app"`.
+
+Полное решение — нотаризация: платный Apple Developer Program, сертификат Developer ID Application, `notarytool submit --wait` и `xcrun stapler staple`. Ad-hoc это не заменяет.
+
+В DMG кладётся `First Launch.html` из `packaging/` с шагами на двух языках, тот же текст продублирован в README.
+
 ## Публикация
 
 ```sh

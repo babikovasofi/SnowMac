@@ -6,29 +6,44 @@
 <style>
   :root { color-scheme: dark; font-family: -apple-system, system-ui, sans-serif; background: #101c31; color: #eef6ff; }
   body { margin: 0; padding: 48px 24px; }
-  main { max-width: 35rem; margin: auto; }
+  main { max-width: 38rem; margin: auto; }
   h1 { font-size: 2rem; }
   h2 { font-size: 1.2rem; }
   p, li { line-height: 1.55; }
   a { color: #b7e0ff; }
   .settings { display: inline-block; padding: 12px 17px; border-radius: 10px; background: #d3ebff; color: #112640; font-weight: 650; }
   section { margin: 28px 0; }
+  code { background: #1b2b45; padding: 2px 6px; border-radius: 4px; }
+  .hint { color: #a9c2dc; font-size: 0.95rem; }
 </style>
 <main>
   <h1>SnowMac · First launch</h1>
   <ol>
-    <li>Drag <strong>SnowMac</strong> into <strong>Applications</strong>.</li>
+    <li>Drag <strong>SnowMac</strong> into <strong>Applications</strong>. Don’t run it from the disk image.</li>
     <li>Open <strong>Applications</strong> in Finder and double-click SnowMac.</li>
-    <li>If macOS says it can’t verify SnowMac, click <strong>Done</strong> and use the button below.</li>
+    <li>If macOS says it can’t verify SnowMac, click <strong>Done</strong>. Don’t click <em>Move to Trash</em>, or the app is gone.</li>
+    <li>Straight away, open <strong>Privacy &amp; Security</strong> with the button below and click <strong>Open Anyway</strong> for SnowMac.</li>
   </ol>
   <a class="settings" href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension">Open Privacy &amp; Security</a>
-  <p>In System Settings, scroll to <strong>Security</strong>, click <strong>Open Anyway</strong> for SnowMac, and confirm. If the shortcut is unavailable, choose <strong>Apple menu → System Settings → Privacy &amp; Security</strong>.</p>
+  <p class="hint">The button in System Settings stays for about an hour after the failed launch. If it’s missing, double-click SnowMac again, click <strong>Done</strong>, and come back. Also check that <strong>Allow applications from</strong> is set to <em>App Store and Known Developers</em>.</p>
+  <p class="hint">Still no button? Run this in Terminal, then open SnowMac from Applications:</p>
+  <p><code>xattr -dr com.apple.quarantine "/Applications/SnowMac.app"</code></p>
   <section lang="ru">
     <h2>Первый запуск</h2>
-    <p>Перетащите SnowMac в «Программы» и откройте его оттуда. Если macOS покажет предупреждение, нажмите «Готово», затем кнопку ниже.</p>
+    <ol>
+      <li>Перетащите <strong>SnowMac</strong> в «Программы». Запускать прямо из образа диска не надо.</li>
+      <li>Откройте «Программы» в Finder и дважды нажмите SnowMac.</li>
+      <li>Если macOS скажет, что не может проверить приложение, нажмите «Готово». Не жмите «Удалить в Корзину», иначе приложение исчезнет.</li>
+      <li>Сразу откройте «Конфиденциальность и безопасность» кнопкой ниже и нажмите «Всё равно открыть» для SnowMac.</li>
+    </ol>
     <a class="settings" href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension">Открыть «Конфиденциальность и безопасность»</a>
-    <p>Прокрутите до раздела «Безопасность», нажмите «Всё равно открыть» для SnowMac и подтвердите запуск. Если кнопка выше не сработала, откройте этот раздел через меню Apple → «Системные настройки».</p>
+    <p class="hint">Кнопка в настройках живёт примерно час после неудачного запуска. Если её нет, запустите SnowMac ещё раз, нажмите «Готово» и вернитесь на этот экран. Ещё проверьте, что в разделе «Безопасность» стоит «App Store и известные разработчики».</p>
+    <p class="hint">Если кнопки так и нет, выполните в Терминале и откройте SnowMac из «Программ»:</p>
+    <p><code>xattr -dr com.apple.quarantine "/Applications/SnowMac.app"</code></p>
+    <p class="hint">После запуска SnowMac живёт в строке меню: снежинка рядом с часами.</p>
   </section>
-  <p><a href="https://support.apple.com/en-us/102445">Apple’s first-launch instructions</a></p>
+  <section>
+    <p><a href="https://support.apple.com/en-us/102445">Apple’s first-launch instructions</a></p>
+  </section>
 </main>
 </html>

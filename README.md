@@ -15,6 +15,21 @@ Snow on your Mac desktop. Roll snowballs, build snowmen, and choose from five wi
 3. **Copy SnowMac.** Drag the **SnowMac** icon on the left onto the **Applications** folder on the right.
 4. **Start the snow.** In Finder, open **Applications** and double-click **SnowMac**. Click the snowflake by the clock to open its controls.
 
+### macOS says it can’t verify SnowMac
+
+The build is not notarized by Apple, so macOS asks for a one-time confirmation. This is normal for open-source apps without a paid developer account.
+
+1. Double-click SnowMac in **Applications**. When macOS says it can’t verify the app, click **Done**. Don’t click **Move to Trash**.
+2. Open **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway** next to SnowMac, then confirm with Touch ID or your password.
+3. That button stays for about an hour after the failed launch. If it’s gone, double-click SnowMac again, click **Done**, and come back to the same screen.
+4. If the button never shows up, run this in Terminal and open SnowMac from Applications:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/SnowMac.app"
+```
+
+Also check that **Allow applications from** is set to *App Store and Known Developers*.
+
 <details>
 <summary>Установка на русском</summary>
 
@@ -22,6 +37,21 @@ Snow on your Mac desktop. Roll snowballs, build snowmen, and choose from five wi
 2. **Откройте установщик.** В Finder откройте **«Загрузки»** и дважды нажмите **SnowMac.dmg**.
 3. **Перетащите приложение.** В открывшемся окне перетащите SnowMac слева на папку **Applications («Программы»)** справа.
 4. **Запустите снег.** Откройте **«Программы»** в Finder и дважды нажмите SnowMac. Настройки откроются по снежинке в строке меню рядом с часами.
+
+### macOS не даёт открыть SnowMac
+
+Сборка не нотаризована Apple, поэтому macOS просит подтвердить запуск один раз. Для open-source приложения без платного аккаунта разработчика это нормально.
+
+1. Дважды нажмите SnowMac в **«Программах»**. Когда macOS скажет, что не может проверить приложение, нажмите **«Готово»**. Кнопку **«Удалить в Корзину»** не нажимайте, иначе приложение исчезнет.
+2. Откройте **«Системные настройки» → «Конфиденциальность и безопасность»**, прокрутите до раздела **«Безопасность»**, нажмите **«Всё равно открыть»** рядом с SnowMac и подтвердите через Touch ID или пароль.
+3. Кнопка живёт примерно час после неудачного запуска. Если её нет, запустите SnowMac ещё раз, нажмите «Готово» и вернитесь на тот же экран.
+4. Если кнопка так и не появилась, выполните в Терминале и откройте SnowMac из «Программ»:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/SnowMac.app"
+```
+
+Ещё проверьте, что в разделе «Безопасность» стоит «App Store и известные разработчики».
 
 </details>
 
