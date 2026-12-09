@@ -2,20 +2,19 @@
   <img src="docs/media/snowmac-cover.jpg" alt="SnowMac: snowfall over a winter village at dusk" width="100%">
 </p>
 
-# SnowMac
+<p align="center">❄ &nbsp; ✦ &nbsp; ❄</p>
 
-Snow falls on your Mac desktop. It drifts over the wallpaper, piles up on window tops and the Dock, and you can roll it into snowballs.
-
-<p align="center">
-  <a href="https://github.com/babikovasofi/SnowMac/releases/latest/download/SnowMac.dmg"><img src="https://img.shields.io/badge/Download-SnowMac.dmg-b3261e?style=for-the-badge&logo=apple&logoColor=white" alt="Download SnowMac.dmg"></a>
-</p>
+<p align="center"><strong>Let it snow on your Mac.</strong><br>
+Watch snow pile up on your windows and Dock, then roll it into a snowball.</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-14%2B-1f6f43?style=flat-square" alt="macOS 14 or later">
-  <img src="https://img.shields.io/badge/universal-arm64%20%7C%20x86__64-1f6f43?style=flat-square" alt="Universal build for Apple silicon and Intel">
-  <img src="https://img.shields.io/badge/license-GPL--3.0-b3261e?style=flat-square" alt="GPL-3.0 license">
-  <a href="https://github.com/babikovasofi/SnowMac/releases/latest"><img src="https://img.shields.io/github/v/release/babikovasofi/SnowMac?style=flat-square&color=b3261e" alt="Latest release"></a>
+  <a href="https://github.com/babikovasofi/SnowMac/releases/latest/download/SnowMac.dmg"><img src="docs/media/download.svg" width="228" height="48" alt="Download SnowMac.dmg"></a>
+  <a href="https://github.com/babikovasofi/SnowMac/releases/latest"><img src="docs/media/releases.svg" width="152" height="48" alt="Latest release"></a>
 </p>
+
+<p align="center"><sub>macOS 14+ · Apple silicon and Intel · <a href="LICENSE">GPL-3.0</a></sub></p>
+
+<p align="center"><a href="https://github.com/babikovasofi/SnowMac/releases/latest/download/SnowMac.dmg">Download DMG</a> · <a href="#five-winter-scenes">Explore the scenes</a> · <a href="#download-and-install">Installation</a> · <a href="#установка-на-русском">Установка на русском</a></p>
 
 ---
 
@@ -34,7 +33,7 @@ No account, no telemetry, no network requests. The whole scene runs on your Mac.
 | | | |
 |:--:|:--:|:--:|
 | <img src="docs/media/scenes/corner-bakery.jpg" width="240" alt="Corner Bakery"><br><sub>Corner Bakery</sub> | <img src="docs/media/scenes/mountain-cabins.jpg" width="240" alt="Mountain cabins"><br><sub>Mountain cabins</sub> | <img src="docs/media/scenes/town-square.jpg" width="240" alt="Town square"><br><sub>Town square</sub> |
-| <img src="docs/media/scenes/railway-station.jpg" width="240" alt="Railway station"><br><sub>Railway station</sub> | <img src="docs/media/scenes/snowy-village.jpg" width="240" alt="Snowy village"><br><sub>Snowy village</sub> | |
+| <img src="docs/media/scenes/railway-station.jpg" width="240" alt="Railway station"><br><sub>Railway station</sub> | <img src="docs/media/scenes/snowy-village.jpg" width="240" alt="Snowy village by day"><br><sub>Snowy village · Day</sub> | <img src="docs/media/scenes/snowy-village-night.jpg" width="240" alt="Snowy village at night with warmly lit windows"><br><sub>Snowy village · Night</sub> |
 
 Every scene comes in day and night lighting. Lighting follows System by default.
 
@@ -70,6 +69,7 @@ xattr -dr com.apple.quarantine "/Applications/SnowMac.app"
 
 Also check that **Allow applications from** is set to *App Store and Known Developers*.
 
+<a name="установка-на-русском"></a>
 <details>
 <summary>Установка на русском</summary>
 

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="152" height="48" viewBox="0 0 152 48">
+  <rect x="1" y="3" width="150" height="42" rx="8" fill="#742f36" stroke="#b8777c"/>
+  <path d="M13 21h17v12H13zM12 17h19v4H12zM21.5 17v16m0-16c-7 0-7-7-3-5 2 1 3 3 3 5Zm0 0c7 0 7-7 3-5-2 1-3 3-3 5Z" fill="none" stroke="#f0ddaa" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="40" y="29" fill="#fff9e9" font-family="system-ui, sans-serif" font-size="15" font-weight="600">Latest release</text>
+</svg>
