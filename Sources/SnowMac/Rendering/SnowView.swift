@@ -72,7 +72,7 @@ struct SnowView: View {
     }
 
     private func drawRun(_ columns: Range<Int>, drift: SnowDrift, heights: [CGFloat], baseline: CGFloat, context: GraphicsContext) {
-        let inset = SnowInputRegions.windowEdgeInset(for: drift)
+        let inset = SnowInputRegions.capEdgeInset(for: drift)
         let left = max(drift.left + inset, drift.firstColumnX + CGFloat(columns.lowerBound) * drift.columnWidth)
         let right = min(drift.right - inset, drift.firstColumnX + CGFloat(columns.upperBound) * drift.columnWidth)
         guard left < right else { return }
