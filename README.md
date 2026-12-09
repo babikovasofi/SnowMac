@@ -34,7 +34,9 @@ No account, no telemetry, no network requests. The whole scene runs on your Mac.
 | | | |
 |:--:|:--:|:--:|
 | <img src="docs/media/scenes/corner-bakery.jpg" width="240" alt="Corner Bakery"><br><sub>Corner Bakery</sub> | <img src="docs/media/scenes/mountain-cabins.jpg" width="240" alt="Mountain cabins"><br><sub>Mountain cabins</sub> | <img src="docs/media/scenes/town-square.jpg" width="240" alt="Town square"><br><sub>Town square</sub> |
-| <img src="docs/media/scenes/railway-station.jpg" width="240" alt="Railway station"><br><sub>Railway station</sub> | <img src="docs/media/scenes/snowy-village.jpg" width="240" alt="Snowy village"><br><sub>Snowy village</sub> | <sub>Every scene comes in day and night.<br><br>Lighting follows System by default.</sub> |
+| <img src="docs/media/scenes/railway-station.jpg" width="240" alt="Railway station"><br><sub>Railway station</sub> | <img src="docs/media/scenes/snowy-village.jpg" width="240" alt="Snowy village"><br><sub>Snowy village</sub> | |
+
+Every scene comes in day and night lighting. Lighting follows System by default.
 
 ## Controls
 
