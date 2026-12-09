@@ -1,19 +1,57 @@
+<p align="center">
+  <img src="docs/media/snowmac-cover.jpg" alt="SnowMac: snowfall over a winter village at dusk" width="100%">
+</p>
+
 # SnowMac
 
-![SnowMac. Interactive snowfall over a winter village.](/docs/media/snowmac-cover.jpg)
+Snow falls on your Mac desktop. It drifts over the wallpaper, piles up on window tops and the Dock, and you can roll it into snowballs.
 
-Snow on your Mac desktop. Roll snowballs, build snowmen, and choose from five winter scenes.
+<p align="center">
+  <a href="https://github.com/babikovasofi/SnowMac/releases/latest/download/SnowMac.dmg"><img src="https://img.shields.io/badge/Download-SnowMac.dmg-b3261e?style=for-the-badge&logo=apple&logoColor=white" alt="Download SnowMac.dmg"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-14%2B-1f6f43?style=flat-square" alt="macOS 14 or later">
+  <img src="https://img.shields.io/badge/universal-arm64%20%7C%20x86__64-1f6f43?style=flat-square" alt="Universal build for Apple silicon and Intel">
+  <img src="https://img.shields.io/badge/license-GPL--3.0-b3261e?style=flat-square" alt="GPL-3.0 license">
+  <a href="https://github.com/babikovasofi/SnowMac/releases/latest"><img src="https://img.shields.io/github/v/release/babikovasofi/SnowMac?style=flat-square&color=b3261e" alt="Latest release"></a>
+</p>
+
+---
+
+## What you get
+
+- Snow settles on the wallpaper, window tops, and the Dock, and stays where it lands.
+- Roll snowballs, stack snowmen, and throw snowballs at them.
+- Call the snowplow and watch it clear the drifts.
+- Five winter scenes, each with day and night lighting.
+- A snowflake in the menu bar for snowfall intensity, drift depth, scene, and lock.
+
+No account, no telemetry, no network requests. The whole scene runs on your Mac.
+
+## Five winter scenes
+
+| | | |
+|:--:|:--:|:--:|
+| <img src="docs/media/scenes/corner-bakery.jpg" width="240" alt="Corner Bakery"><br><sub>Corner Bakery</sub> | <img src="docs/media/scenes/mountain-cabins.jpg" width="240" alt="Mountain cabins"><br><sub>Mountain cabins</sub> | <img src="docs/media/scenes/town-square.jpg" width="240" alt="Town square"><br><sub>Town square</sub> |
+| <img src="docs/media/scenes/railway-station.jpg" width="240" alt="Railway station"><br><sub>Railway station</sub> | <img src="docs/media/scenes/snowy-village.jpg" width="240" alt="Snowy village"><br><sub>Snowy village</sub> | <sub>Every scene comes in day and night.<br><br>Lighting follows System by default.</sub> |
+
+## Controls
+
+<p align="center">
+  <img src="docs/media/snowmac-panel.png" width="300" alt="SnowMac menu bar panel with snowfall, drift depth, scene picker, and lighting">
+</p>
+
+Click the snowflake by the clock. The panel holds snowfall intensity, drift depth, the scene picker, and a lock that keeps the snow running after you step away.
 
 ## Download and install
 
-**[Download SnowMac.dmg](https://github.com/babikovasofi/SnowMac/releases/latest/download/SnowMac.dmg)** · [See Releases](https://github.com/babikovasofi/SnowMac/releases/latest)
+macOS 14 or later, Apple silicon or Intel. One DMG, about 17 MB.
 
-**macOS 14 or later** · Apple silicon and Intel
-
-1. **Download.** Click **Download SnowMac.dmg** above. If you’re on the release page, look for **SnowMac.dmg** under **Assets**.
+1. **Download.** Open [SnowMac.dmg](https://github.com/babikovasofi/SnowMac/releases/latest/download/SnowMac.dmg). On the release page it also sits under **Assets**.
 2. **Open the installer.** In Finder, open **Downloads** and double-click **SnowMac.dmg**.
 3. **Copy SnowMac.** Drag the **SnowMac** icon on the left onto the **Applications** folder on the right.
-4. **Start the snow.** In Finder, open **Applications** and double-click **SnowMac**. Click the snowflake by the clock to open its controls.
+4. **Start the snow.** Open **Applications** and double-click **SnowMac**. The panel waits behind the snowflake by the clock.
 
 ### macOS says it can’t verify SnowMac
 
@@ -36,7 +74,7 @@ Also check that **Allow applications from** is set to *App Store and Known Devel
 1. **Скачайте файл.** Нажмите [Download SnowMac.dmg](https://github.com/babikovasofi/SnowMac/releases/latest/download/SnowMac.dmg) или выберите **SnowMac.dmg** в разделе **Assets** на странице выпуска.
 2. **Откройте установщик.** В Finder откройте **«Загрузки»** и дважды нажмите **SnowMac.dmg**.
 3. **Перетащите приложение.** В открывшемся окне перетащите SnowMac слева на папку **Applications («Программы»)** справа.
-4. **Запустите снег.** Откройте **«Программы»** в Finder и дважды нажмите SnowMac. Настройки откроются по снежинке в строке меню рядом с часами.
+4. **Запустите снег.** Откройте **«Программы»** в Finder и дважды нажмите SnowMac. Панель откроется по снежинке в строке меню рядом с часами.
 
 ### macOS не даёт открыть SnowMac
 
@@ -66,7 +104,7 @@ See [Contributing](CONTRIBUTING.md) to report bugs or send changes.
 <details>
 <summary>Build from source</summary>
 
-Open `SnowMac.xcodeproj` and run the SnowMac scheme in Xcode. To run the tests:
+Open `SnowMac.xcodeproj` and run the SnowMac scheme in Xcode. To test:
 
 ```sh
 xcodebuild test -project SnowMac.xcodeproj -scheme SnowMac -destination 'platform=macOS'
@@ -109,3 +147,9 @@ SessionStart обновляет индекс в фоне. Настройки т�
 [инструкции транскрибации](.agents/skills/transcribe/references/local-setup.md).
 
 </details>
+
+---
+
+<p align="center">
+  <sub>🎄 Made for the holidays. Merry Christmas and a snowy New Year.</sub>
+</p>
