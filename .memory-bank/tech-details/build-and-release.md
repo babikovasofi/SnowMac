@@ -30,6 +30,8 @@ lipo -archs "$APP/Contents/MacOS/SnowMac"
 codesign --verify --deep --strict "$APP"
 ```
 
+Иконка приложения лежит в `Sources/SnowMac/Assets.xcassets/AppIcon.appiconset`. Xcode собирает `AppIcon.icns` и `Assets.car`, ключ `CFBundleIconFile` равен `AppIcon`.
+
 ## DMG
 
 В папке сборки лежат `SnowMac.app` и `dmg.json`:
@@ -64,7 +66,7 @@ npx --yes appdmg dmg.json SnowMac.dmg
 
 Полное решение — нотаризация: платный Apple Developer Program, сертификат Developer ID Application, `notarytool submit --wait` и `xcrun stapler staple`. Ad-hoc это не заменяет.
 
-В DMG кладётся `First Launch.html` из `packaging/` с шагами на двух языках, тот же текст продублирован в README.
+В DMG только приложение и ссылка на «Программы», без HTML-файлов. Инструкция первого запуска остаётся в README.
 
 ## Публикация
 
