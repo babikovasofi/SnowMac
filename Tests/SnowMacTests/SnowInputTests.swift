@@ -45,10 +45,19 @@ final class SnowInputTests: XCTestCase {
 
     func testDockCapLeavesAnInsetAtBothEnds() {
         let cap = drift(id: "dock", left: 100, width: 200, baseY: 60)
-        XCTAssertEqual(SnowInputRegions.capEdgeInset(for: cap), 20)
-        XCTAssertEqual(SnowInputRegions.depthScale(at: 120, drift: cap, dockBounds: nil), 0)
-        XCTAssertEqual(SnowInputRegions.depthScale(at: 280, drift: cap, dockBounds: nil), 0)
+        XCTAssertEqual(SnowInputRegions.capEdgeInset(for: cap), 10)
+        XCTAssertEqual(SnowInputRegions.depthScale(at: 110, drift: cap, dockBounds: nil), 0)
+        XCTAssertEqual(SnowInputRegions.depthScale(at: 290, drift: cap, dockBounds: nil), 0)
+        XCTAssertGreaterThan(SnowInputRegions.depthScale(at: 120, drift: cap, dockBounds: nil), 0)
+        XCTAssertLessThan(SnowInputRegions.depthScale(at: 120, drift: cap, dockBounds: nil), 1)
         XCTAssertEqual(SnowInputRegions.depthScale(at: 200, drift: cap, dockBounds: nil), 1)
+    }
+
+    func testDockCapEdgeInsetIsHalf() {
+        let drift = SnowDrift(id: "dock", left: 0, right: 200, baseY: 70,
+                              firstColumnX: 0, columnWidth: 8,
+                              heights: Array(repeating: 6, count: 25))
+        XCTAssertEqual(SnowInputRegions.capEdgeInset(for: drift), 10)
     }
 
     private func drift(id: String?, left: CGFloat, width: CGFloat, baseY: CGFloat) -> SnowDrift {

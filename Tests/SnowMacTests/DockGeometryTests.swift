@@ -135,6 +135,13 @@ final class DockGeometryTests: XCTestCase {
         XCTAssertTrue(DockGeometryProvider.dockIsRevealed(autohide: false, reservedBottom: 0))
     }
 
+    func testDockCapInsetIsHalfTheOldGap() {
+        let dock = CGRect(x: 0, y: 0, width: 1_470, height: 76)
+        XCTAssertEqual(OverlayCoordinator.dockCapInset(for: dock), 17.48, accuracy: 0.01)
+        let small = CGRect(x: 0, y: 0, width: 100, height: 60)
+        XCTAssertEqual(OverlayCoordinator.dockCapInset(for: small), 8.5, accuracy: 0.01)
+    }
+
     func testHiddenOrSideDockDoesNotInventABottomShelf() {
         let frame = CGRect(x: 0, y: 0, width: 1200, height: 800)
         let display = DisplayGeometry(frame: frame, visibleFrame: CGRect(x: 70, y: 0, width: 1130, height: 775))

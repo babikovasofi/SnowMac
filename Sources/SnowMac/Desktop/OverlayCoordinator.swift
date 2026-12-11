@@ -178,6 +178,10 @@ final class OverlayCoordinator: NSObject, ObservableObject {
         armTimer()
     }
 
+    nonisolated static func dockCapInset(for dock: CGRect) -> CGFloat {
+        min(max(14, dock.height * 0.46), dock.width * 0.17) * 0.5
+    }
+
     nonisolated static func showsDesktopSnow(
         bundleIdentifier: String?,
         snowMacIdentifier: String?,
@@ -402,7 +406,7 @@ final class OverlayCoordinator: NSObject, ObservableObject {
                                                          minimumRefreshInterval: isLocked ? 1 : 0.35)
             if let dock = display.dockBounds {
                 // The rounded shoulders do not support a horizontal snow layer.
-                let topEdge = dock.insetBy(dx: min(max(14, dock.height * 0.46), dock.width * 0.17), dy: 0)
+                let topEdge = dock.insetBy(dx: Self.dockCapInset(for: dock), dy: 0)
                 supports.append(SnowSupport(id: "dock", minX: topEdge.minX, maxX: topEdge.maxX,
                                             y: dock.maxY, velocityX: 0))
             }

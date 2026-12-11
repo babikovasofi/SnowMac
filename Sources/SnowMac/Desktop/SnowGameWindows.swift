@@ -258,7 +258,7 @@ enum SnowInputRegions {
 
     static func capEdgeInset(for drift: SnowDrift) -> CGFloat {
         guard let id = drift.id else { return 0 }
-        let inset: CGFloat = id == "dock" ? 20 : 22
+        let inset: CGFloat = id == "dock" ? 10 : 22
         return min(inset, max(0, (drift.right - drift.left - 64) / 2))
     }
 
