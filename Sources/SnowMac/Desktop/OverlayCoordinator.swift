@@ -360,9 +360,11 @@ final class OverlayCoordinator: NSObject, ObservableObject {
     }
 
     private func sampleWindows(primary: CGRect, now: TimeInterval) {
-        let observedWindows = provider.windows(primaryFrame: primary)
-        if observedWindows == nil { motion.reset() }
-        let windows = observedWindows ?? []
+        guard let observedWindows = provider.windows(primaryFrame: primary) else {
+            motion.reset()
+            return
+        }
+        let windows = observedWindows
         let velocity = motion.update(windows: windows, timestamp: now)
 
         let screens = NSScreen.screens
@@ -372,9 +374,15 @@ final class OverlayCoordinator: NSObject, ObservableObject {
                 display.geometry = DisplayGeometry(frame: frame, visibleFrame: screen.visibleFrame)
             }
             let selected = displaySelection == .all || index == 0
-            let visible = selected && observedWindows != nil
-                && DesktopSupports.displayIsVisible(for: observedWindows, on: display.geometry)
-            display.setVisible(visible)
+            let visible = selected && DesktopSupports.displayIsVisible(for: observedWindows, on: display.geometry)
+            if visible {
+                display.coveredSince = nil
+                display.setVisible(true)
+            } else {
+                let since = display.coveredSince ?? now
+                display.coveredSince = since
+                if now - since >= 0.8 { display.setVisible(false) }
+            }
             guard visible else { continue }
 
             let surfaces = DesktopSupports.surfaces(for: windows, on: display.geometry)

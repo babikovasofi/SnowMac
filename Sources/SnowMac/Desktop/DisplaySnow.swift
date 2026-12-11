@@ -23,6 +23,7 @@ final class DisplaySnow {
     private var lastFallingFrame: SnowFrame?
     var dockBounds: CGRect?
     var showsDockCap = false
+    var coveredSince: TimeInterval?
     private var lastSettledFrame: SnowFrame?
     private var lastDockBounds: CGRect?
     private var lastPlow: CGPoint?
@@ -161,7 +162,6 @@ final class DisplaySnow {
     }
 
     func prepareForSpaceChange() {
-        setVisible(false)
         world.clearWindowSupports()
     }
 

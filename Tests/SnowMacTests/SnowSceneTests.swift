@@ -80,7 +80,7 @@ final class SnowSceneTests: XCTestCase {
         for _ in 0..<2 {
             display.prepareForSpaceChange()
             XCTAssertTrue(display.isWallpaperVisible)
-            XCTAssertFalse(display.isFallingSnowVisible)
+            XCTAssertTrue(display.isFallingSnowVisible)
             display.setVisible(true)
             XCTAssertTrue(display.isWallpaperVisible)
             XCTAssertTrue(display.isFallingSnowVisible)
