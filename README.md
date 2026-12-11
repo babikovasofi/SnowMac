@@ -8,13 +8,11 @@
 Watch snow pile up on your windows and Dock, then roll it into a snowball.</p>
 
 <p align="center">
-  <a href="https://github.com/babikovasofi/SnowMac/releases/latest/download/SnowMac.dmg"><img src="docs/media/download.svg" width="228" height="48" alt="Download SnowMac.dmg"></a>
+  <a href="https://github.com/babikovasofi/SnowMac/releases/latest/download/SnowMac.dmg"><img src="docs/media/download.svg" width="258" height="48" alt="Download SnowMac.dmg"></a>
   <a href="https://github.com/babikovasofi/SnowMac/releases/latest"><img src="docs/media/releases.svg" width="152" height="48" alt="Latest release"></a>
 </p>
 
 <p align="center"><sub>macOS 14+ · Apple silicon and Intel · <a href="LICENSE">GPL-3.0</a></sub></p>
-
-<p align="center"><a href="https://github.com/babikovasofi/SnowMac/releases/latest/download/SnowMac.dmg">Download DMG</a> · <a href="#five-winter-scenes">Explore the scenes</a> · <a href="#download-and-install">Installation</a> · <a href="#установка-на-русском">Установка на русском</a></p>
 
 ---
 
