@@ -273,7 +273,7 @@ struct PanelSnow: View {
                     let radius = 0.7 + 1.5 * ((seed * 0.29).truncatingRemainder(dividingBy: 1))
                     let rect = CGRect(x: CGFloat(x - radius), y: CGFloat(y - radius),
                                       width: CGFloat(radius * 2), height: CGFloat(radius * 2))
-                    context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.18 + 0.22 * value)))
+                    context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.22 + 0.24 * value)))
                 }
             }
         }

@@ -35,8 +35,8 @@ struct SnowView: View {
                     brightFlakes.addEllipse(in: rect)
                 }
             }
-            context.fill(smallFlakes, with: .color(.white.opacity(0.22)))
-            context.fill(brightFlakes, with: .color(.white.opacity(0.40)))
+            context.fill(smallFlakes, with: .color(.white.opacity(0.30)))
+            context.fill(brightFlakes, with: .color(.white.opacity(0.50)))
             context.fill(powder, with: .color(.white.opacity(0.75)))
             if let plow {
                 drawSnowplow(in: context, at: CGPoint(x: plow.x, y: size.height - plow.y), snowLoad: plowLoad)
