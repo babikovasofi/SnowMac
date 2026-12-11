@@ -27,7 +27,7 @@ Watch snow pile up on your windows and Dock, then roll it into a snowball.</p>
 No account, no telemetry, no network requests. The whole scene runs on your Mac.
 
 <p align="center">
-  <img src="docs/media/snowmac-desktop.jpg" width="100%" alt="SnowMac on a winter desktop with snow and the Dock">
+  <img src="docs/media/snowmac-desktop-v2.jpg" width="100%" alt="SnowMac on a winter desktop with snow and the Dock">
 </p>
 
 ## Five winter scenes
